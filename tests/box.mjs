@@ -1,0 +1,91 @@
+// Engine checks: every option combination gives closed, valid solids of the requested size, and
+// the lid fits the box.   cd tests && npm install && node box.mjs
+import Module from "manifold-3d";
+import { buildBox } from "../web/js/core/box.js";
+
+const manifold = await Module();
+manifold.setup();
+
+let failed = false;
+const check = (ok, msg) => { console.log(ok ? "ok  " : "FAIL", msg); if (!ok) failed = true; };
+const near = (a, b, tol = 0.02) => Math.abs(a - b) <= tol;
+
+// closed: every edge used exactly twice, once each way (vertices merged by position, as a slicer does)
+function openEdges(p) {
+  const P = p.positions, I = p.indices, id = new Map(), vid = new Uint32Array(P.length / 3), edges = new Map();
+  for (let v = 0; v < vid.length; v++) {
+    const k = `${P[3 * v]},${P[3 * v + 1]},${P[3 * v + 2]}`;
+    vid[v] = id.get(k) ?? id.set(k, id.size).get(k);
+  }
+  for (let t = 0; t < I.length; t += 3)
+    for (let e = 0; e < 3; e++) {
+      const k = `${vid[I[t + e]]},${vid[I[t + (e + 1) % 3]]}`;
+      edges.set(k, (edges.get(k) ?? 0) + 1);
+    }
+  let open = 0;
+  for (const [k, n] of edges) { const [a, b] = k.split(","); if (n !== 1 || edges.get(`${b},${a}`) !== 1) open++; }
+  return open;
+}
+const zMin = (p) => { let z = Infinity; for (let i = 2; i < p.positions.length; i += 3) z = Math.min(z, p.positions[i]); return z; };
+
+function build(opts, label) {
+  const t0 = performance.now(), m = buildBox({ ...opts, check: true }, { manifold }), s = m.stats, ms = performance.now() - t0;
+  console.log(`     ${label}: ${s.outside.map((v) => v.toFixed(2)).join(" x ")} outside, ${s.inside.map((v) => v.toFixed(2)).join(" x ")} inside, ` +
+              `${s.capacity.toFixed(0)} ml, ${s.volume.toFixed(2)} cm³, ${s.triangles} tris, ${ms.toFixed(0)} ms${s.notes.length ? " · " + s.notes.join(" ") : ""}`);
+  for (const p of m.parts) {
+    check(openEdges(p) === 0, `${label}: ${p.name} is closed`);
+    check(near(zMin(p), 0, 1e-4), `${label}: ${p.name} sits on z = 0`);
+  }
+  check(m.stats.genus.box === 0, `${label}: box is one piece without holes through it (genus ${m.stats.genus.box})`);
+  const fit = m.stats.fit;
+  if (fit) {
+    check(fit.closed < 1e-3, `${label}: the closed lid doesn't run into the box (${fit.closed.toFixed(4)} mm³)`);
+    if (fit.sliding !== undefined) check(fit.sliding < 1e-3, `${label}: the lid slides out freely (${fit.sliding.toFixed(4)} mm³)`);
+  }
+  return m;
+}
+
+const def = build({}, "defaults (lift-off lid)");
+check(def.parts.length === 2, "defaults: box and lid");
+check(near(def.stats.outside[0], 80) && near(def.stats.outside[1], 60) && near(def.stats.outside[2], 40), "defaults: 80 x 60 x 40 outside");
+check(near(def.parts[0].size[2], 38), "defaults: box body is 40 less the 2 mm lid");
+check(near(def.parts[1].size[2], 2 + 5), "defaults: lid prints 2 mm plate + 5 mm lip tall");
+check(near(def.stats.inside[2], 40 - 2 - 1.6), "defaults: inside height is floor to lid");
+check(near(def.stats.capacity, (76 * 56 - (4 - Math.PI) * 4) * 36.4 / 1000, 0.5), `defaults: capacity ${def.stats.capacity.toFixed(1)} ml`);
+
+const none = build({ lid: "none" }, "no lid");
+check(none.parts.length === 1 && near(none.parts[0].size[2], 40), "no lid: one part, 40 mm tall");
+
+const inside = build({ measure: "inside", width: 50, depth: 30, height: 20, lid: "none" }, "inside sizes");
+check(near(inside.stats.outside[0], 54) && near(inside.stats.outside[1], 34) && near(inside.stats.outside[2], 21.6), "inside: outside is inside + walls and floor");
+const insideLid = build({ measure: "inside", width: 50, depth: 30, height: 20 }, "inside sizes, lift-off lid");
+check(near(insideLid.stats.inside[2], 20) && near(insideLid.stats.outside[2], 23.6), "inside + lid: 20 mm inside, lid on top");
+
+const sl = build({ lid: "slide" }, "sliding lid");
+check(near(sl.stats.outside[2], 40) && near(sl.parts[0].size[2], 40), "slide: box is the full 40 mm, the lid sits inside it");
+check(near(sl.parts[1].size[2], 40 - sl.stats.inside[2] - 1.6), "slide: lid is flush with the top when closed");
+check(near(sl.parts[1].size[0], 76 + 2 - 0.4), "slide: lid is the groove's width less the clearance");
+check(near(sl.parts[1].size[1], 60 / 2 + 28 + 1 - 0.2), "slide: lid runs from the front face to the back of the groove");
+const thin = build({ lid: "slide", wall: 1.2, groove: 1 }, "sliding lid, thin walls");
+check(thin.stats.notes.some((n) => /groove is 0.6 mm/.test(n)), "slide, thin walls: groove limited, with a note");
+build({ lid: "slide", radius: 0 }, "sliding lid, square corners");
+build({ lid: "slide", radius: 10, clearance: 0 }, "sliding lid, big corners, no clearance");
+
+const comp = build({ cols: 3, rows: 2 }, "3 x 2 compartments");
+check(comp.stats.compartments?.cols === 3 && near(comp.stats.compartments.width, (76 - 2 * 1.2) / 3), "compartments: widths split evenly");
+check(near(comp.stats.compartments.height, 36.4 - 5 - 0.2), "compartments: dividers stop under the lid's lip");
+check(comp.stats.capacity < def.stats.capacity, "compartments: dividers take up room");
+const compNone = build({ cols: 4, rows: 1, lid: "none" }, "4 compartments, no lid, full height");
+check(near(compNone.stats.compartments.height, 40 - 1.6), "compartments, no lid: dividers reach the top");
+build({ cols: 2, rows: 3, dividerHeight: 50, lid: "slide" }, "half-height dividers, sliding lid");
+build({ cols: 2, rows: 2, radius: 0, lid: "none", segLen: 0.25 }, "square, fine curves");
+
+try { buildBox({ width: 5 }, { manifold }); check(false, "too small: should fail"); }
+catch (e) { check(/no room inside/.test(e.message), `too small: "${e.message}"`); }
+try { buildBox({ lid: "slide", wall: 0.8 }, { manifold }); check(false, "slide with 0.8 walls: should fail"); }
+catch (e) { check(/sliding lid needs walls/.test(e.message), `slide, walls too thin: "${e.message}"`); }
+try { buildBox({ cols: 30 }, { manifold }); check(false, "30 columns: should fail"); }
+catch (e) { check(/compartments don't fit/.test(e.message), `too many compartments: "${e.message}"`); }
+
+console.log(failed ? "\nSOME CHECKS FAILED" : "\nall checks passed");
+process.exit(failed ? 1 : 0);

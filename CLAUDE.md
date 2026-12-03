@@ -1,0 +1,31 @@
+# box2stl — project notes
+
+Browser app that makes a parametric box (optional compartments, lift-off or sliding lid) as STL.
+Sister project of `../gpx2stl` and `../img2stl`, built the same way: static site in `web/`, no build
+step, plain ES modules, three.js 0.186.1 and manifold-3d 3.5.4 (WASM) from jsDelivr at pinned
+versions. UI, CSS, `urlstate.js` and `stl.js` come from img2stl; keep them in step.
+This PC has no Node; tests run on mythpi1 (`/usr/bin/chromium`, Node 24 in ~/opt/node), in
+`~/box2stl-test/repo` (synced with `tar cf - web tests/*.mjs | ssh mythpi1 'cd ~/box2stl-test/repo && tar xf -'`;
+`tests/node_modules` is a symlink to the gpx2stl test deps).
+
+## Geometry (core/box.js)
+- `buildBox(options, { manifold })` -> `{ parts, stats }`. Each part is in print pose (on z = 0,
+  centred), with `print` (x/y on the bed layout) and, for the lid, `closed` (flip about x, then
+  move) to put it on the box. The app shows both views from these; the STL merges parts at `print`.
+- Sizes: `measure` outside = closed box incl. lid; inside = wall to wall, floor to lid underside.
+  Lift-off lid: body height = H - lidTop. Sliding: H = roof + slideThick + clearance + rail.
+- Box = block - (inside - divider bars) - groove/rail cuts. Dividers are bars subtracted from the
+  inside tool (they reach into the walls, from floor - 1); full-height bars go past the top so no
+  face lies level with the box top. Divider top stops under the lid's lip / sliding lid.
+- Sliding lid: groove outline = the outside moved in by (wall - g), so the wall beside it is uniform
+  even at big corner radii; open through the front (-y). Rails' opening = inside outline + front
+  slot. The lid = both shrunk by the clearance (Miter offset), clipped at the box's front face.
+- Gotcha (found by the open-edge check): the inside prism and the rails' opening are the same
+  outline, but the one via CrossSection.union is rounded a hair differently; where both became the
+  wall, float32 merged points and left open edges. The inside now stops at roof + 0.75 slot and the
+  opening starts at roof + 0.25 slot, so they only meet inside the groove.
+- `options.check` (tests only) fills `stats.fit`: closed lid ∩ box volume, and for a sliding lid
+  the lid moved out in 1 mm steps ∩ box. Both must be ~0; negative clearance makes them > 0.
+
+## Ideas
+See README.

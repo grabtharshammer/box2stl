@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>box2stl: 3D-printable box generator</title>
+  <meta name="description" content="Make a 3D-printable box to your own sizes, with compartments and a lift-off or sliding lid. Runs entirely in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 14h22v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z' fill='%23596b5b'/%3E%3Crect x='3' y='6' width='26' height='5' rx='1.5' fill='%23b4532a' transform='rotate(-8 16 8)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 14h22v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" class="plate"/><rect x="3" y="6" width="26" height="5" rx="1.5" class="relief" transform="rotate(-8 16 8)"/></svg>
+      <span class="name">box2stl</span>
+      <span class="tag">3D-printable boxes, made to measure</span>
+    </div>
+    <div class="top-actions">
+      <button class="reset" id="copy-link" type="button" title="Copy a link to these settings, to share or save. The address bar always holds the same link">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+        <span>Copy link</span>
+      </button>
+      <button class="reset" id="reset" type="button" title="Put every setting back to its default">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>
+        Reset<span class="wide">&nbsp;settings</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <section class="card">
+        <h2>1 &middot; Size</h2>
+        <div class="field">
+          <span class="label">The sizes are the</span>
+          <div class="seg" id="measure" role="radiogroup" aria-label="The sizes are the">
+            <button type="button" data-v="outside" title="The closed box, lid included, measured on the outside">Outside</button>
+            <button type="button" data-v="inside" title="The space inside: wall to wall, and floor to the underside of the lid">Inside</button>
+          </div>
+          <span class="help" id="measure-help"></span>
+        </div>
+        <div id="size-controls"></div>
+      </section>
+
+      <section class="card">
+        <h2>2 &middot; Walls</h2>
+        <div id="wall-controls"></div>
+      </section>
+
+      <section class="card">
+        <h2>3 &middot; Lid</h2>
+        <div class="field">
+          <div class="seg" id="lid" role="radiogroup" aria-label="Lid">
+            <button type="button" data-v="none">None</button>
+            <button type="button" data-v="lift" title="A plate with a lip underneath that fits inside the box">Lift-off</button>
+            <button type="button" data-v="slide" title="A panel that slides in grooves in the walls, out through the front">Sliding</button>
+          </div>
+        </div>
+        <p class="area-note" id="lid-note"></p>
+        <div id="lift-controls"></div>
+        <div id="slide-controls"></div>
+        <div id="fit-controls"></div>
+      </section>
+
+      <section class="card">
+        <h2>4 &middot; Compartments</h2>
+        <div id="grid-controls"></div>
+        <div id="divider-controls"></div>
+      </section>
+
+      <details class="card advanced">
+        <summary>Advanced</summary>
+        <div class="field">
+          <span class="label">Curves</span>
+          <div class="seg" id="detail" role="radiogroup" aria-label="Curves">
+            <button type="button" data-v="1">Draft</button>
+            <button type="button" data-v="0.5">Standard</button>
+            <button type="button" data-v="0.25">Fine</button>
+          </div>
+          <span class="help">How smooth the rounded corners are: straight pieces of 1, 0.5 or 0.25 mm</span>
+        </div>
+      </details>
+
+      <div class="actions">
+        <div class="status" id="status"></div>
+        <div class="progress" id="progress" hidden><div class="bar"><span id="progress-bar"></span></div></div>
+        <div class="error" id="error" role="alert" hidden></div>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <div class="viewer has-source" id="viewer">
+        <canvas id="canvas"></canvas>
+        <div class="no-gl" id="no-gl" hidden>3D preview isn't available in this browser.<br>You can still download the STL.</div>
+        <div class="empty" id="empty">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 14h22v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" class="plate"/><rect x="3" y="6" width="26" height="5" rx="1.5" class="relief" transform="rotate(-8 16 8)"/></svg>
+          <p>Making your box&hellip;</p>
+        </div>
+        <div class="view-seg seg" id="view" role="radiogroup" aria-label="Show">
+          <button type="button" data-v="print" title="Every part as it goes on the print bed">To print</button>
+          <button type="button" data-v="closed" title="The lid on the box (a sliding lid part way out)">Assembled</button>
+        </div>
+        <div class="viewer-tools">
+          <button type="button" id="reset-view" title="Reset view" aria-label="Reset view">
+            <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>
+          </button>
+        </div>
+        <div class="viewer-status" id="viewer-status" hidden></div>
+        <div class="legend" id="legend">Drag to rotate, scroll to zoom</div>
+      </div>
+      <div class="result" id="result" hidden>
+        <dl class="stats" id="stats"></dl>
+        <div class="downloads">
+          <button class="primary download" id="download" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+            Download STL <span id="download-size"></span>
+          </button>
+          <div class="part-links" id="part-links" hidden>
+            Or one part: <button class="link" id="download-box" type="button">box</button> &middot;
+            <button class="link" id="download-lid" type="button">lid</button>
+          </div>
+        </div>
+        <ul class="notes" id="notes" hidden></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Runs entirely in your browser. Print tip: both parts print as laid out, with no supports. If a lid
+    is too tight or too loose, change the fit clearance in steps of 0.05&nbsp;mm.
+  </footer>
+</body>
+</html>

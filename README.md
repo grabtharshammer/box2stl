@@ -1,0 +1,76 @@
+# box2stl
+
+Make a 3D-printable box to your own sizes, with compartments and a lift-off or sliding lid, and
+download it as an STL.
+
+Everything runs in your browser; nothing is uploaded. It's a static site in `web/` with nothing
+to install: serve the folder (or open it from GitHub Pages). Sister project of
+[gpx2stl](https://github.com/grabtharshammer/gpx2stl) and [img2stl](https://github.com/grabtharshammer/img2stl).
+
+## What it does
+
+- **Width, depth and height**, measured on the **outside** of the closed box (lid included) or as
+  the **inside** space (wall to wall, floor to the underside of the lid).
+- **Wall** and **floor thickness**, and rounded upright **corners**.
+- **Lid**: none, **lift-off** (a plate with a lip underneath that fits just inside the walls), or
+  **sliding** (a panel that runs in grooves in the side and back walls and comes out through the
+  front, flush with the top when closed, with grip lines near the front). A **fit clearance** sets
+  how snug it is.
+- **Compartments**: a grid of dividers, up to 10 × 10, of any thickness and height. They always stop
+  short of the lid.
+- A 3D preview, **to print** (parts laid out on the bed) or **assembled**, with the outside and
+  inside sizes, what it holds, and how much plastic it takes.
+- One **STL** with every part laid out to print, or each part on its own. Every part is a
+  watertight solid that prints as it comes, with no supports.
+- **Shareable settings**: the address bar always holds a link to the current settings (only the
+  ones changed from the defaults); **Copy link** copies it.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Size** | | |
+| The sizes are the | Outside | Outside of the closed box, or the space inside it |
+| Width, Depth, Height | 80, 60, 40 mm | Depth is front to back; a sliding lid comes out at the front |
+| **Walls** | | |
+| Wall thickness | 2 mm | |
+| Floor thickness | 1.6 mm | |
+| Corner radius | 4 mm | Outside; the inside corners are rounded by this less the wall |
+| **Lid** | Lift-off | None, Lift-off, Sliding |
+| Lid thickness (lift-off) | 2 mm | The plate on top |
+| Lip depth | 5 mm | How far the lip reaches into the box |
+| Lip wall | 1.2 mm | |
+| Lid thickness (sliding) | 2 mm | The panel in the grooves |
+| Groove depth | 1 mm | Into the walls; at least 0.6 mm of wall is always left beside it |
+| Rail above the lid | 1.2 mm | The strip of wall over the groove |
+| Fit clearance | 0.2 mm | Gap between lid and box on each side |
+| **Compartments** | | |
+| Across, Front to back | 1, 1 | |
+| Divider thickness | 1.2 mm | |
+| Divider height | 100 % | Of the most there's room for under the lid |
+| **Advanced** | | |
+| Curves | Standard | Straight pieces of 1, 0.5 or 0.25 mm on the rounded corners |
+
+## Printing
+
+Print the parts as they're laid out: the box open side up, a lift-off lid upside down (lip up), a
+sliding lid flat. No supports; the sliding lid's grooves are short overhangs that print fine. If a
+lid is too tight or loose, change the fit clearance by 0.05 mm at a time.
+
+## Development
+
+- `web/js/core/box.js`: the geometry, with manifold-3d (WASM) loaded from jsDelivr.
+- `web/js/app.js`: UI and the 3D preview; `web/js/worker.js` runs the build.
+- `web/js/urlstate.js`: settings in the URL, shared unchanged with img2stl and gpx2stl.
+- Tests (Node + Chromium): `cd tests && npm install && node box.mjs && node urlstate.mjs && node browser.mjs /usr/bin/chromium`.
+  `box.mjs` checks every part is closed, sits on the bed, is the right size, that a closed lid
+  doesn't run into the box, and that a sliding lid slides out without hitting anything.
+
+`.github/workflows/pages.yml` deploys `web/` to GitHub Pages on pushes to `main`.
+
+## Ideas
+
+- Text or a label embossed on the lid (opentype.js, like gpx2stl's label).
+- Snap-fit or hinged lids; stackable boxes (a foot that fits the box below).
+- Removable divider inserts; uneven compartment widths.
+- A 3MF with the parts as separate objects.
