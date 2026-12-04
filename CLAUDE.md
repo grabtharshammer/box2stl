@@ -24,6 +24,13 @@ This PC has no Node; tests run on mythpi1 (`/usr/bin/chromium`, Node 24 in ~/opt
   outline, but the one via CrossSection.union is rounded a hair differently; where both became the
   wall, float32 merged points and left open edges. The inside now stops at roof + 0.75 slot and the
   opening starts at roof + 0.25 slot, so they only meet inside the groove.
+- Scooped floors (`scoop`, `scoopRadius`): along the longer side (W >= D -> x). Per compartment, two
+  pieces (block less a circle, in the (along, z) plane, extruded across the compartment and stood
+  up with rotate [90,0,0]; turned 90° about z and mirrored for y) are subtracted from the inside
+  tool. They reach 0.5 into end walls and below the floor, half a divider into side dividers, so
+  the radius is capped at divider height - 0.2 (or under the lid) and half the compartment length.
+  The circle is R + 0.02: an exactly tangent circle touching the floor/wall left float32-merged
+  duplicate points (open edges), so it crosses them at a shallow angle instead.
 - `options.check` (tests only) fills `stats.fit`: closed lid ∩ box volume, and for a sliding lid
   the lid moved out in 1 mm steps ∩ box. Both must be ~0; negative clearance makes them > 0.
 

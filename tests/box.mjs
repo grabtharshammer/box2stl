@@ -80,6 +80,24 @@ check(near(compNone.stats.compartments.height, 40 - 1.6), "compartments, no lid:
 build({ cols: 2, rows: 3, dividerHeight: 50, lid: "slide" }, "half-height dividers, sliding lid");
 build({ cols: 2, rows: 2, radius: 0, lid: "none", segLen: 0.25 }, "square, fine curves");
 
+// scooped floors: the floor curves up into the end walls along the longer side only
+const lowest = (m, x, tol = 0.05) => {   // lowest inside point of the box within tol of this x (above its bottom)
+  let z = Infinity;
+  const P = m.parts[0].positions;
+  for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i] - x) < tol && P[i + 2] > 1) z = Math.min(z, P[i + 2]);
+  return z;
+};
+const sc = build({ cols: 3, rows: 2, scoop: true, scoopRadius: 10 }, "3 x 2 compartments, scooped floors");
+check(sc.stats.scoop?.along === "width" && near(sc.stats.scoop.radius, 10), "scoop: along the width, the longer side, 10 mm");
+check(sc.stats.capacity < comp.stats.capacity, "scoop: the curves take up a little room");
+const insideFace = 76 / 2;   // the right-hand wall's inside face
+check(lowest(sc, insideFace) > 1.6 + 9, `scoop: the floor has risen the full radius at the end wall (${lowest(sc, insideFace).toFixed(2)})`);
+check(near(lowest(sc, insideFace - 9.6, 0.3), 1.6, 0.001), `scoop: and back down to the floor a radius away from it (${lowest(sc, insideFace - 9.6, 0.3).toFixed(3)})`);
+const scLong = build({ width: 50, depth: 120, scoop: true, lid: "slide" }, "deep box, one compartment, scooped, sliding lid");
+check(scLong.stats.scoop?.along === "depth", "scoop: along the depth when that's the longer side");
+const tall = build({ cols: 4, scoop: true, scoopRadius: 30, dividerHeight: 40 }, "big scoop radius, low dividers");
+check(tall.stats.scoop.radius < 30 && tall.stats.notes.some((n) => /scooped floors' radius/.test(n)), "scoop: radius limited to the dividers' height, with a note");
+
 try { buildBox({ width: 5 }, { manifold }); check(false, "too small: should fail"); }
 catch (e) { check(/no room inside/.test(e.message), `too small: "${e.message}"`); }
 try { buildBox({ lid: "slide", wall: 0.8 }, { manifold }); check(false, "slide with 0.8 walls: should fail"); }

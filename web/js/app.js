@@ -40,6 +40,9 @@ const SLIDERS = {
     { key: "divider", label: "Divider thickness", unit: "mm", min: 0.8, max: 4, step: 0.1 },
     { key: "dividerHeight", label: "Divider height", unit: "%", min: 10, max: 100, step: 5, help: "Of the most there's room for under the lid" },
   ],
+  "scoop-controls": [
+    { key: "scoopRadius", label: "Scoop radius", unit: "mm", min: 2, max: 40, step: 1, help: "How far up the end walls the floor curves. It's kept below the dividers and within half a compartment" },
+  ],
 };
 const UI_DEFAULTS = { ...DEFAULTS, view: "closed" };
 const ENGINE_KEYS = Object.keys(DEFAULTS);
@@ -50,6 +53,7 @@ const URL_SCHEMA = {
   ...Object.fromEntries(Object.values(SLIDERS).flat().map((d) => [d.key, { type: "number", min: d.min, max: d.max * 4 }])),
   measure: { type: "enum", values: choices("measure") }, lid: { type: "enum", values: choices("lid") },
   segLen: { type: "enum", values: choices("detail", parseFloat) }, view: { type: "enum", values: choices("view") },
+  scoop: { type: "bool" },
 };
 
 // a link's settings win over the ones saved in this browser; keys the link leaves out are defaults
@@ -138,7 +142,12 @@ function bindSeg(id, key, parse = (v) => v) {
   });
   return sync;
 }
-const syncs = [bindSeg("measure", "measure"), bindSeg("lid", "lid"), bindSeg("detail", "segLen", parseFloat), bindSeg("view", "view")];
+function bindCheck(id, key) {
+  $(id).addEventListener("change", () => { settings[key] = $(id).checked; changed(); });
+  return () => { $(id).checked = settings[key]; };
+}
+const syncs = [bindSeg("measure", "measure"), bindSeg("lid", "lid"), bindSeg("detail", "segLen", parseFloat), bindSeg("view", "view"),
+               bindCheck("scoop", "scoop")];
 
 function syncControls() {
   for (const [k, set] of Object.entries(inputs)) set(settings[k]);
@@ -176,6 +185,10 @@ function changed() {
   $("lid-note").textContent = LID_NOTES[lid];
   $("lid-note").hidden = lid === "none";
   $("divider-controls").hidden = settings.cols * settings.rows <= 1;
+  $("scoop-body").hidden = !settings.scoop;
+  // the engine runs the curves along the longer side (the same either way round, inside or out)
+  const [across, ends] = settings.width >= settings.depth ? ["left to right", "left and right"] : ["front to back", "front and back"];
+  $("scoop-note").textContent = `Along the box's length, ${across} here: each compartment's floor curves up into its ${ends} walls, so small parts slide up and out. The sides stay upright.`;
   if (model) applyView();
   scheduleBuild();
 }
@@ -368,6 +381,7 @@ function showModel(m) {
   const s = m.stats, c = s.compartments;
   const stats = [["Outside", dims(s.outside)], ["Inside", dims(s.inside)]];
   if (c) stats.push(["Compartments", `${c.cols} × ${c.rows}, each ${num(c.width)} × ${num(c.depth)} mm`]);
+  if (s.scoop) stats.push(["Scooped floors", `${num(s.scoop.radius)} mm, ${s.scoop.along === "width" ? "left to right" : "front to back"}`]);
   stats.push(["Holds", `${s.capacity < 1000 ? Math.round(s.capacity) + " ml" : (s.capacity / 1000).toFixed(2) + " l"}`],
              ["Plastic", `${s.volume.toFixed(1)} cm³ (~${Math.round(s.volume * 1.24)} g PLA)`], ["Triangles", s.triangles.toLocaleString()]);
   $("stats").innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");

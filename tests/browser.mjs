@@ -112,8 +112,13 @@ async function run(name, { width, height, dark }) {
   stats = await settle("3 × 2 compartments");
   if (!/Compartments 3 × 2/.test(stats)) fail(`${name}: should have 3 × 2 compartments: ${stats}`);
   await page.screenshot({ path: join(shots, `${name}-compartments.png`) });
+  await click("#scoop");
+  stats = await settle("scooped floors");
+  if (!/Scooped floors 12 mm, left to right/.test(stats)) fail(`${name}: scooped floors should run left to right, 12 mm: ${stats}`);
+  if (await page.$eval("#scoop-body", (e) => e.hidden)) fail(`${name}: scoop radius should show`);
+  await page.screenshot({ path: join(shots, `${name}-scoop.png`) });
   const search = await page.evaluate(() => location.search);
-  if (!/lid=slide/.test(search) || !/cols=3/.test(search)) fail(`${name}: settings not in the URL: ${search}`);
+  if (!/lid=slide/.test(search) || !/cols=3/.test(search) || !/scoop=1/.test(search)) fail(`${name}: settings not in the URL: ${search}`);
 
   await click('#measure [data-v="inside"]');
   await click('#lid [data-v="none"]');

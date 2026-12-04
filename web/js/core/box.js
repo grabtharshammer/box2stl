@@ -15,6 +15,7 @@ export const DEFAULTS = {
   slideThick: 2, groove: 1, rail: 1.2,
   clearance: 0.2,               // gap between lid and box, per side
   cols: 1, rows: 1, divider: 1.2, dividerHeight: 100,   // dividerHeight: % of the most there's room for
+  scoop: false, scoopRadius: 12,   // compartment floors that curve up into the end walls, along the length
   segLen: 0.5,                  // longest straight piece on a curve, mm
 };
 const MIN_SKIN = 0.6;           // the least wall left outside a sliding lid's groove
@@ -101,6 +102,43 @@ export function buildBox(options, { manifold }) {
       }
       inside = keep(inside.subtract(keep(Manifold.union(bars))));
     }
+    // scooped floors: in each compartment the floor curves up into the two end walls along the
+    // box's length (its longer side), so small parts slide up and out; the sides stay upright.
+    // Each curve is a block less a cylinder, taken out of the inside tool. It reaches 0.5 mm into
+    // the end walls and below the floor, and half a divider into the side dividers, which it can't
+    // rise above: its radius stays under the dividers' height
+    let scoop = null;
+    if (o.scoop) {
+      const alongX = W >= D, n = dividers ? (alongX ? cols : rows) : 1, m = dividers ? (alongX ? rows : cols) : 1;
+      const len = alongX ? (dividers ? cw : iw) : (dividers ? ch : id), span = alongX ? (dividers ? ch : id) : (dividers ? cw : iw);
+      const L = alongX ? iw : id, S = alongX ? id : iw;
+      const room = (dividers ? dTop : maxTop) - o.floor - 0.2;
+      const R = Math.min(o.scoopRadius, len / 2, room);
+      if (R < 1) notes.push("There's no room for scooped floors: the compartments are too small or too shallow.");
+      else {
+        if (R < o.scoopRadius - 1e-6) notes.push(`The scooped floors' radius is ${fmt(R)} mm, as that's all the compartments have room for.`);
+        // the profile in (along, up), for a wall at along = 0 with the compartment at along < 0. The
+        // circle is 0.02 mm bigger than the curve, so it crosses the floor and the wall at a slight
+        // angle: touching them exactly left points that float32 merged into open edges
+        const profile = keep(keep(rect(-R - 0.5, 0.5, o.floor - 0.5, o.floor + R)).subtract(keep(keep(CrossSection.circle(R + 0.02, segs(R))).translate([-R, o.floor + R]))));
+        const mirrored = keep(profile.mirror([1, 0]));
+        const e = dividers ? Math.min(0.5, t / 2) : 0.5, pieces = [];
+        for (let i = 0; i < n; i++) {
+          const a0 = -L / 2 + i * (len + t), a1 = a0 + len;
+          for (let j = 0; j < m; j++) {
+            const c0 = -S / 2 + j * (span + t) - e, c1 = c0 + span + 2 * e;
+            for (const [cs, at] of [[profile, a1], [mirrored, a0]]) {
+              // extruded along z over the compartment's width, then stood up: profile y -> z
+              let p = keep(keep(keep(cs.extrude(c1 - c0)).translate([0, 0, -c1])).rotate([90, 0, 0]));   // spans y = c0..c1
+              p = keep(p.translate([at, 0, 0]));
+              pieces.push(alongX ? p : keep(p.rotate([0, 0, 90]).mirror([1, 0, 0])));
+            }
+          }
+        }
+        inside = keep(inside.subtract(keep(Manifold.union(pieces))));
+        scoop = { along: alongX ? "width" : "depth", radius: R };
+      }
+    }
     const cuts = [inside];
     let grooveCS, topCS;
     if (slide) {
@@ -169,7 +207,7 @@ export function buildBox(options, { manifold }) {
       parts,
       stats: {
         outside: [W, D, H], inside: [iw, id, innerH], body: bodyH,
-        compartments: dividers ? { cols, rows, width: cw, depth: ch, height: dTop - o.floor } : null,
+        compartments: dividers ? { cols, rows, width: cw, depth: ch, height: dTop - o.floor } : null, scoop,
         capacity, volume: (box.volume() + (lid?.volume() ?? 0)) / 1000,
         triangles: box.numTri() + (lid?.numTri() ?? 0), genus: { box: box.genus(), lid: lid?.genus() ?? null },
         lid: o.lid, notes, fit,

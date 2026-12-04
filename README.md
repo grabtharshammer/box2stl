@@ -19,7 +19,8 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
   front, flush with the top when closed, with grip lines near the front). A **fit clearance** sets
   how snug it is.
 - **Compartments**: a grid of dividers, up to 10 × 10, of any thickness and height. They always stop
-  short of the lid.
+  short of the lid. **Scooped floors** curve each compartment's floor up into its end walls along
+  the box's length (its longer side), so small parts slide up and out with a fingertip.
 - A 3D preview, **to print** (parts laid out on the bed) or **assembled**, with the outside and
   inside sizes, what it holds, and how much plastic it takes.
 - One **STL** with every part laid out to print, or each part on its own. Every part is a
@@ -50,6 +51,8 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
 | Across, Front to back | 1, 1 | |
 | Divider thickness | 1.2 mm | |
 | Divider height | 100 % | Of the most there's room for under the lid |
+| Scooped floors | off | The floor curves up into the end walls along the longer side (left to right, or front to back when the box is deeper than wide); the sides stay upright. Works with one compartment too |
+| Scoop radius | 12 mm | Kept under the dividers' height (or the lid) and within half a compartment's length |
 | **Advanced** | | |
 | Curves | Standard | Straight pieces of 1, 0.5 or 0.25 mm on the rounded corners |
 
