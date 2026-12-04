@@ -38,8 +38,8 @@
 
   <main class="layout">
     <aside class="panel">
-      <section class="card">
-        <h2>1 &middot; Size</h2>
+      <details class="card fold" id="p-size" open>
+        <summary>1 &middot; Size</summary>
         <div class="field">
           <span class="label">The sizes are the</span>
           <div class="seg" id="measure" role="radiogroup" aria-label="The sizes are the">
@@ -49,15 +49,15 @@
           <span class="help" id="measure-help"></span>
         </div>
         <div id="size-controls"></div>
-      </section>
+      </details>
 
-      <section class="card">
-        <h2>2 &middot; Walls</h2>
+      <details class="card fold" id="p-walls" open>
+        <summary>2 &middot; Walls</summary>
         <div id="wall-controls"></div>
-      </section>
+      </details>
 
-      <section class="card">
-        <h2>3 &middot; Lid</h2>
+      <details class="card fold" id="p-lid-panel" open>
+        <summary>3 &middot; Lid</summary>
         <div class="field">
           <div class="seg" id="lid" role="radiogroup" aria-label="Lid">
             <button type="button" data-v="none">None</button>
@@ -87,10 +87,10 @@
         </div>
         <div id="slide-controls"></div>
         <div id="fit-controls"></div>
-      </section>
+      </details>
 
-      <section class="card">
-        <h2>4 &middot; Compartments</h2>
+      <details class="card fold" id="p-compartments" open>
+        <summary>4 &middot; Compartments</summary>
         <div id="grid-controls"></div>
         <div id="divider-controls"></div>
         <label class="check spaced"><input type="checkbox" id="scoop"> Scooped floors, for picking out small parts</label>
@@ -105,9 +105,9 @@
           <p class="area-note" id="scoop-note"></p>
           <div id="scoop-controls"></div>
         </div>
-      </section>
+      </details>
 
-      <details class="card advanced">
+      <details class="card fold advanced" id="p-advanced">
         <summary>Advanced</summary>
         <div class="field">
           <span class="label">Curves</span>

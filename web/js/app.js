@@ -169,6 +169,19 @@ function syncControls() {
   for (const [k, set] of Object.entries(inputs)) set(settings[k]);
   syncs.forEach((s) => s());
 }
+// collapsible panels: which are open is remembered in this browser (not in the link)
+const PANELS = "box2stl-panels-v1";
+{
+  let open = {};
+  try { open = JSON.parse(localStorage.getItem(PANELS)) ?? {}; } catch {}
+  for (const d of document.querySelectorAll("details.fold")) {
+    if (d.id in open) d.open = open[d.id];
+    d.addEventListener("toggle", () => {
+      open[d.id] = d.open;
+      try { localStorage.setItem(PANELS, JSON.stringify(open)); } catch {}
+    });
+  }
+}
 $("copy-link").addEventListener("click", async () => {
   const btn = $("copy-link"), label = btn.querySelector("span"), url = shareUrl();
   if (!(await copyText(url))) { prompt("Copy this link:", url); return; }

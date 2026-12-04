@@ -194,6 +194,20 @@ async function run(name, { width, height, dark }) {
   await page.goto(`${url}?width=120&lid=slide&cols=2`, { waitUntil: "networkidle0" });
   stats = await settle("from a link");
   if (!/Outside 120 × 60 × 40 mm/.test(stats) || !/Compartments 2 × 1/.test(stats)) fail(`${name}: link settings not used: ${stats}`);
+
+  // panels fold away, and stay folded after a reload (the settings in them still apply)
+  await click("#p-walls > summary");
+  await sleep(200);
+  const folded = () => page.evaluate(() => [document.getElementById("p-walls").open, document.getElementById("r-wall").checkVisibility()]);
+  if ((await folded()).join() !== "false,false") fail(`${name}: walls panel should fold: ${await folded()}`);
+  await page.screenshot({ path: join(shots, `${name}-folded.png`) });
+  await page.reload({ waitUntil: "networkidle0" });
+  await settle("reloaded with a folded panel");
+  if ((await folded()).join() !== "false,false") fail(`${name}: walls panel should stay folded after a reload: ${await folded()}`);
+  if (!(await page.evaluate(() => document.getElementById("p-size").open))) fail(`${name}: other panels should stay open`);
+  await click("#p-walls > summary");
+  await sleep(200);
+  if ((await folded()).join() !== "true,true") fail(`${name}: walls panel should open again: ${await folded()}`);
   await ctx.close();
 }
 

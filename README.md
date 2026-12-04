@@ -32,6 +32,8 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
 - Downloads: one **STL** with every part laid out to print, each part on its own as an STL, or a
   **3MF** with the box and lid as separate objects on one plate. Every part is a watertight solid
   that prints as it comes, with no supports.
+- Each settings panel **folds away** by clicking its title; which are folded is remembered in your
+  browser (folded settings still apply).
 - **Shareable settings**: the address bar always holds a link to the current settings (only the
   ones changed from the defaults); **Copy link** copies it.
 
