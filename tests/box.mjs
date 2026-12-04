@@ -43,7 +43,13 @@ function build(opts, label) {
   const fit = m.stats.fit;
   if (fit) {
     check(fit.closed < 1e-3, `${label}: the closed lid doesn't run into the box (${fit.closed.toFixed(4)} mm³)`);
-    if (fit.swing !== undefined) check(fit.swing < 1e-3, `${label}: the lid swings open to 110° freely (${fit.swing.toFixed(4)} mm³)`);
+    if (fit.swing !== undefined) {
+      if (m.stats.hinge?.latch) {
+        // only the catch's bump may touch, riding over the groove's edge in the front wall
+        check(fit.swingClear < 1e-3, `${label}: the lid swings open to 110° touching nothing but the catch (${fit.swingClear.toFixed(4)} mm³ elsewhere)`);
+        check(fit.swing > 0.05 && fit.swing < 30, `${label}: the catch grips on the way out (${fit.swing.toFixed(2)} mm³ of overlap swept)`);
+      } else check(fit.swing < 1e-3, `${label}: the lid swings open to 110° freely (${fit.swing.toFixed(4)} mm³)`);
+    }
     if (fit.sliding !== undefined) check(fit.sliding < 1e-3, `${label}: the lid slides out freely (${fit.sliding.toFixed(4)} mm³)`);
   }
   return m;
@@ -85,7 +91,16 @@ build({ cols: 2, rows: 3, dividerHeight: 50, lid: "slide" }, "half-height divide
 build({ cols: 2, rows: 2, radius: 0, lid: "none", segLen: 0.25 }, "square, fine curves");
 
 // hinged lid: knuckles behind the back wall, a filament pin through them
-const hg = build({ lid: "hinge" }, "hinged lid");
+const hg = build({ lid: "hinge" }, "hinged lid, ridge and catch");
+check(hg.stats.hinge.ridge && hg.stats.hinge.latch, "hinge: ridge and catch by default");
+check(hg.stats.hinge.ridge.sides > 56 * 0.6, `hinge: the side ridges run ${hg.stats.hinge.ridge.sides.toFixed(1)} of the 56 mm inside depth`);
+build({ lid: "hinge", latch: false }, "hinged lid, ridge, no catch");
+build({ lid: "hinge", ridge: false }, "hinged lid, no ridge");
+build({ lid: "hinge", ridgeH: 4, ridgeT: 2, latchGrip: 0.5, clearance: 0.3 }, "hinged lid, deep ridge, strong catch");
+const shallow = build({ lid: "hinge", ridgeH: 1 }, "hinged lid, shallow ridge");
+check(!shallow.stats.hinge.latch && shallow.stats.notes.some((n) => /No catch: the ridge needs/.test(n)), "hinge: no catch on a too-shallow ridge, with a note");
+const comp2 = build({ lid: "hinge", cols: 2 }, "hinged lid, 2 compartments (a divider meets the catch's wall)");
+check(near(comp2.stats.compartments.height, 40 - 2 - 1.6 - 2 - 0.2), "hinge: dividers stop under the ridge");
 check(hg.stats.hinge.knuckles % 2 === 1 && hg.stats.hinge.knuckles >= 3, `hinge: an odd number of knuckles (${hg.stats.hinge.knuckles}), the box's at both ends`);
 check(near(hg.stats.hinge.pinLength, 80 - 2 * 4 - 2) && near(hg.stats.hinge.hole, 2.05), `hinge: pin ${hg.stats.hinge.pinLength} mm long in a ${hg.stats.hinge.hole} mm hole`);
 check(near(hg.parts[0].size[2], 40) && near(hg.parts[0].size[1], 60 + 0.4 + 7, 0.05), "hinge: box knuckles reach the top and stick out behind by gap + diameter");

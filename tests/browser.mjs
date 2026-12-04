@@ -119,7 +119,13 @@ async function run(name, { width, height, dark }) {
   await click('#lid [data-v="hinge"]');
   stats = await settle("hinged lid");
   if (!/Hinge pin 1\.75 mm filament, cut to 70 mm/.test(stats)) fail(`${name}: hinge pin should be 1.75 × 70 mm: ${stats}`);
-  if (await page.$eval("#hinge-controls", (e) => e.hidden) || !(await page.$eval("#fit-controls", (e) => e.hidden))) fail(`${name}: hinge controls should show, fit clearance hide`);
+  if (await page.$eval("#hinge-controls", (e) => e.hidden)) fail(`${name}: hinge controls should show`);
+  if (!/Catch 20 mm at the front, 0\.3 mm grip/.test(stats)) fail(`${name}: hinged lid should have a catch: ${stats}`);
+  if (await page.$eval("#fit-controls", (e) => e.hidden)) fail(`${name}: fit clearance should show for the hinged lid's ridge`);
+  await click("#latch");
+  stats = await settle("hinged lid, no catch");
+  if (/Catch/.test(stats) || !(await page.$eval("#latch-controls", (e) => e.hidden))) fail(`${name}: catch should be off: ${stats}`);
+  await click("#latch");
   await page.screenshot({ path: join(shots, `${name}-hinge.png`) });
   await click('#view [data-v="print"]');
   await sleep(300);

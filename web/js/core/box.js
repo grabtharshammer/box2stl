@@ -17,6 +17,8 @@ export const DEFAULTS = {
   slideThick: 2, groove: 1, rail: 1.2,
   clearance: 0.2,               // gap between lid and box, per side
   pin: 1.75, pinClear: 0.3, knuckle: 7, hingeGap: 0.4,   // hinge: filament pin, hole = pin + pinClear, knuckle diameter, gaps
+  ridge: true, ridgeH: 2, ridgeT: 1.2,   // hinged lid: a ridge under its front and sides, just inside the walls
+  latch: true, latchGrip: 0.3,           // and a snap catch at the front: how far its bump reaches past the wall face
   cols: 1, rows: 1, divider: 1.2, dividerHeight: 100,   // dividerHeight: % of the most there's room for
   scoop: false, scoopRadius: 12,   // compartment floors that curve up into the end walls
   scoopAxis: "long",               // the curves run along the box's "long" side, or swapped: its "short" side
@@ -81,7 +83,9 @@ export function buildBox(options, { manifold }) {
     const cols = Math.max(1, Math.round(o.cols)), rows = Math.max(1, Math.round(o.rows)), t = o.divider;
     const cw = (iw - (cols - 1) * t) / cols, ch = (id - (rows - 1) * t) / rows;
     if (cw < 2 || ch < 2) throw new Error("The compartments don't fit. Use fewer of them, or thinner dividers.");
-    const maxTop = lift ? bodyH - lipDepth - c : slide ? roof - c : bodyH;
+    // a hinged lid's ridge reaches down inside the walls
+    const ridgeH = hinge && o.ridge ? Math.min(o.ridgeH, innerH - 0.5) : 0;
+    const maxTop = lift ? bodyH - lipDepth - c : slide ? roof - c : ridgeH > 0 ? bodyH - ridgeH - c : bodyH;
     const dTop = o.floor + Math.max(0, maxTop - o.floor) * Math.min(1, Math.max(0, o.dividerHeight / 100));
     const dividers = cols * rows > 1 && dTop > o.floor + 0.5;
     if (cols * rows > 1 && !dividers) notes.push("There's no room for dividers under the lid's lip.");
@@ -195,6 +199,36 @@ export function buildBox(options, { manifold }) {
       box = keep(keep(Manifold.union([box, ...boxK])).subtract(pinHole));
       lidKnuckles = lidK;
       hingeInfo = { knuckles: n, pinLength: flat, pin: o.pin, hole: 2 * hole, diameter: 2 * R, axis: { y: ya, z: za } };
+
+      // the ridge under the lid: front and sides, a clearance inside the walls. Swinging open, a
+      // point on it moves up and back on a circle round the axis; the sides stop where that circle
+      // still clears the back wall's top inside edge (plus 0.3 mm)
+      if (ridgeH > 0) {
+        const rt = o.ridgeT, dyW = id / 2 - ya, dzW = bodyH - za, dzB = bodyH - ridgeH - za, dzT = dzW + 0.5;
+        const dzMin = dzB <= 0 && dzT >= 0 ? 0 : Math.min(Math.abs(dzB), Math.abs(dzT));
+        const yStop = Math.min(id / 2 - c - rt, ya - Math.sqrt(Math.max(0, dyW ** 2 + (dzW + 0.3) ** 2 - dzMin ** 2)) - 0.3);
+        if (iw - 2 * (c + rt) < 2 || yStop < -id / 2 + 2 * rt) throw new Error("The lid's ridge doesn't fit inside the box. Make the ridge thinner or the box bigger.");
+        const ring = keep(keep(rr(iw - 2 * c, id - 2 * c, ri - c).subtract(rr(iw - 2 * (c + rt), id - 2 * (c + rt), ri - c - rt))).intersect(rect(-W, W, -D, yStop)));
+        lidKnuckles.push(prism(ring, bodyH - ridgeH, bodyH + 0.5));
+        hingeInfo.ridge = { height: ridgeH, sides: yStop + id / 2 };
+        if (ridgeH < o.ridgeH - 1e-6) notes.push(`The lid's ridge is ${fmt(ridgeH)} mm deep, as the box isn't deep enough for ${fmt(o.ridgeH)}.`);
+
+        // the catch: a 45° wedge on the front ridge's outside snaps into a V-groove in the front wall,
+        // a little bigger than the wedge so the closed lid doesn't press on it
+        if (o.latch) {
+          const p = c + o.latchGrip, q = o.latchGrip + 0.1, zc = bodyH - ridgeH / 2, yo = -(id / 2 - c), len = Math.min(20, iw / 3);
+          if (ridgeH < 2 * (p + 0.3) + 0.2) notes.push(`No catch: the ridge needs to be at least ${fmt(2 * (p + 0.3) + 0.2)} mm deep for it.`);
+          else if (wall - q < 0.6) notes.push(`No catch: the walls need to be at least ${fmt(q + 0.6)} mm thick for its groove.`);
+          else {
+            const tri = (pts) => keep(new CrossSection([pts], "EvenOdd"));
+            const bump = tri([[yo + 0.3, zc - p - 0.3], [yo + 0.3, zc + p + 0.3], [yo - p, zc]]);
+            const groove = tri([[-id / 2 + 0.5, zc - q - 0.5], [-id / 2 + 0.5, zc + q + 0.5], [-id / 2 - q, zc]]);
+            lidKnuckles.push(along(bump, -len / 2, len / 2));
+            box = keep(box.subtract(along(groove, -len / 2 - 0.5, len / 2 + 0.5)));
+            hingeInfo.latch = { length: len, grip: o.latchGrip, z: zc };
+          }
+        }
+      }
     }
 
     // ---- the lid, made where it sits on the closed box, then turned and moved to print
@@ -208,6 +242,7 @@ export function buildBox(options, { manifold }) {
       closed = { flip: true, x: 0, y: 0, z: H };
     } else if (hinge) {
       // a flat plate and its knuckles; printed top down like the lift-off lid
+      // (lidKnuckles also holds the ridge and the catch's bump)
       const raw = keep(keep(Manifold.union([prism(rr(W, D, r), bodyH, H), ...lidKnuckles])).subtract(pinHole));
       lid = keep(keep(raw.rotate([180, 0, 0])).translate([0, 0, H]));
       closed = { flip: true, x: 0, y: 0, z: H, hinge: hingeInfo.axis };
@@ -239,10 +274,15 @@ export function buildBox(options, { manifold }) {
       const onBox = keep(keep(closed.flip ? lid.rotate([180, 0, 0]) : lid).translate([closed.x, closed.y, closed.z]));
       fit = { closed: keep(onBox.intersect(box)).volume() };
       if (hinge) {
-        // swung open about the pin in 5° steps
+        // swung open about the pin: 0.25° steps to 5° (the catch lets go in the first fraction of a
+        // degree, far from the axis), then 5° steps to 110°
         const { y, z } = hingeInfo.axis, steps = [];
-        for (let a = 5; a <= 110; a += 5) steps.push(keep(keep(keep(onBox.translate([0, -y, -z])).rotate([-a, 0, 0])).translate([0, y, z])));
-        fit.swing = keep(keep(Manifold.union(steps)).intersect(box)).volume();
+        for (const a of [...Array.from({ length: 20 }, (_, i) => 0.25 * (i + 1)), ...Array.from({ length: 21 }, (_, i) => 10 + 5 * i)]) steps.push(keep(keep(keep(onBox.translate([0, -y, -z])).rotate([-a, 0, 0])).translate([0, y, z])));
+        const swept = keep(Manifold.union(steps));
+        fit.swing = keep(swept.intersect(box)).volume();
+        // the catch is meant to catch: apart from the front wall, the lid must swing clear
+        const notFront = prism(rect(-W, W, -D / 2 + wall + 1, D), -1, H + 10);
+        fit.swingClear = keep(keep(swept.intersect(box)).intersect(notFront)).volume();
       }
       if (slide) {
         const steps = [];

@@ -42,6 +42,14 @@ This PC has no Node; tests run on mythpi1 (`/usr/bin/chromium`, Node 24 in ~/opt
   the lid top, so it didn't sit on z = 0). Genus = number of knuckles per part (tests expect it).
   `check` swings the closed lid open 5..110° about the axis (rotate x by -a) and intersects.
   Preview "Assembled" shows it 100° open via a matrix (matrixAutoUpdate off for that mesh).
+- Hinged lid ridge: ring inside the walls (clearance c), cut at yStop on the hinge side. A point
+  on it swings on a circle round the axis, moving up and back; it clears the back wall's top inner
+  edge if its radius^2 >= dyW^2 + (dzW + 0.3)^2, so yStop = ya - sqrt(dyW^2 + (dzW+0.3)^2 - dzMin^2) - 0.3
+  (dzMin = the ridge's z nearest the axis). Dividers stop at bodyH - ridgeH - c.
+- Catch: 45° wedge on the front ridge (apex c + grip out from it), V-groove in the front wall (depth
+  grip + 0.1, so the closed lid doesn't touch). Swinging, the wedge moves almost straight up (it's
+  far from the axis) and lets go within ~1°, so the swing check samples 0.25..5° in 0.25° steps;
+  fit.swingClear (away from the front wall) must be 0, fit.swing > 0 shows the catch engages.
 - Parts can be off-centre (hinge): part.center = bbox middle; arrange places centres;
   layout.origin(p) gives where the part's own origin goes (used by placed(), the 3MF, the preview).
 - Bed layout (core/layout.js): `arrange` tries each part turned 0/90° and the row along x or y,

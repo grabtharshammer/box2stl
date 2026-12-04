@@ -38,6 +38,13 @@ const SLIDERS = {
     { key: "pinClear", label: "Pin hole clearance", unit: "mm", min: 0, max: 0.8, step: 0.05, help: "The hole is the filament's diameter plus this. Too tight to push the pin in? Add 0.05 at a time" },
     { key: "hingeGap", label: "Hinge gap", unit: "mm", min: 0.2, max: 1, step: 0.05, help: "Between neighbouring knuckles, and between the lid's back edge and the knuckles" },
   ],
+  "ridge-controls": [
+    { key: "ridgeH", label: "Ridge depth", unit: "mm", min: 1, max: 6, step: 0.5, help: "How far it reaches down inside the walls. The sides stop short of the back, so the lid can swing open" },
+    { key: "ridgeT", label: "Ridge thickness", unit: "mm", min: 0.8, max: 3, step: 0.1, help: "Thinner flexes more, for an easier catch" },
+  ],
+  "latch-controls": [
+    { key: "latchGrip", label: "Catch grip", unit: "mm", min: 0.1, max: 0.6, step: 0.05, help: "How far the catch's bump reaches into its groove in the front wall. More is firmer; 0.2–0.4 suits PLA" },
+  ],
   "fit-controls": [
     { key: "clearance", label: "Fit clearance", unit: "mm", min: 0, max: 0.8, step: 0.05, help: "Gap between lid and box on each side. Bigger is looser; 0.15–0.3 suits most printers" },
   ],
@@ -62,7 +69,7 @@ const URL_SCHEMA = {
   ...Object.fromEntries(Object.values(SLIDERS).flat().map((d) => [d.key, { type: "number", min: d.min, max: d.max * 4 }])),
   measure: { type: "enum", values: choices("measure") }, lid: { type: "enum", values: choices("lid") },
   segLen: { type: "enum", values: choices("detail", parseFloat) }, view: { type: "enum", values: choices("view") },
-  scoop: { type: "bool" }, pin: { type: "enum", values: choices("pin", parseFloat) }, scoopAxis: { type: "enum", values: choices("scoop-axis") },
+  scoop: { type: "bool" }, ridge: { type: "bool" }, latch: { type: "bool" }, pin: { type: "enum", values: choices("pin", parseFloat) }, scoopAxis: { type: "enum", values: choices("scoop-axis") },
 };
 
 // a link's settings win over the ones saved in this browser; keys the link leaves out are defaults
@@ -156,7 +163,7 @@ function bindCheck(id, key) {
   return () => { $(id).checked = settings[key]; };
 }
 const syncs = [bindSeg("measure", "measure"), bindSeg("lid", "lid"), bindSeg("detail", "segLen", parseFloat), bindSeg("view", "view"),
-               bindCheck("scoop", "scoop"), bindSeg("pin", "pin", parseFloat), bindSeg("scoop-axis", "scoopAxis")];
+               bindCheck("scoop", "scoop"), bindSeg("pin", "pin", parseFloat), bindCheck("ridge", "ridge"), bindCheck("latch", "latch"), bindSeg("scoop-axis", "scoopAxis")];
 
 function syncControls() {
   for (const [k, set] of Object.entries(inputs)) set(settings[k]);
@@ -181,7 +188,7 @@ const LID_NOTES = {
   none: "",
   lift: "A plate with a lip underneath that fits just inside the walls. It prints upside down, lip up.",
   slide: "A panel that slides in grooves in the walls and out through the front, flush with the top when closed. It prints flat, as it sits.",
-  hinge: "Hinged along the back: knuckles on the box and lid take a short length of filament as the pin. The lid prints upside down, the box upright, no supports.",
+  hinge: "Hinged along the back: knuckles on the box and lid take a short length of filament as the pin. A ridge under the lid keeps it in place and a catch at the front clicks it shut. The lid prints upside down, the box upright, no supports.",
 };
 function changed() {
   save();
@@ -192,8 +199,10 @@ function changed() {
   $("lidtop-controls").hidden = lid !== "lift" && lid !== "hinge";
   $("lift-controls").hidden = lid !== "lift";
   $("hinge-controls").hidden = lid !== "hinge";
+  $("ridge-body").hidden = !settings.ridge;
+  $("latch-controls").hidden = !settings.latch;
   $("slide-controls").hidden = lid !== "slide";
-  $("fit-controls").hidden = lid === "none" || lid === "hinge";
+  $("fit-controls").hidden = lid === "none" || (lid === "hinge" && !settings.ridge);   // a hinged lid's ridge uses it
   $("lid-note").textContent = LID_NOTES[lid];
   $("lid-note").hidden = lid === "none";
   $("divider-controls").hidden = settings.cols * settings.rows <= 1;
@@ -407,6 +416,7 @@ function showModel(m) {
   const stats = [["Outside", dims(s.outside)], ["Inside", dims(s.inside)]];
   if (c) stats.push(["Compartments", `${c.cols} × ${c.rows}, each ${num(c.width)} × ${num(c.depth)} mm`]);
   if (s.hinge) stats.push(["Hinge pin", `${s.hinge.pin} mm filament, cut to ${num(s.hinge.pinLength)} mm`]);
+  if (s.hinge?.latch) stats.push(["Catch", `${num(s.hinge.latch.length)} mm at the front, ${s.hinge.latch.grip} mm grip`]);
   if (s.scoop) stats.push(["Scooped floors", `${num(s.scoop.radius)} mm, ${s.scoop.along === "width" ? "left to right" : "front to back"}`]);
   stats.push(["Holds", `${s.capacity < 1000 ? Math.round(s.capacity) + " ml" : (s.capacity / 1000).toFixed(2) + " l"}`],
              ["Plastic", `${s.volume.toFixed(1)} cm³ (~${Math.round(s.volume * 1.24)} g PLA)`], ["Triangles", s.triangles.toLocaleString()]);

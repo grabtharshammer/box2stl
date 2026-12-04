@@ -18,7 +18,8 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
   **sliding** (a panel that runs in grooves in the side and back walls and comes out through the
   front, flush with the top when closed, with grip lines near the front), or **hinged** (knuckles
   along the back, alternately on the box and the lid, with a short length of **1.75 or 2.85 mm
-  filament as the hinge pin**). A **fit clearance** sets how snug a lift-off or sliding lid is.
+  filament as the hinge pin**, a **ridge** under the lid that fits just inside the front and sides,
+  and a **catch** at the front that clicks shut). A **fit clearance** sets how snug a lid is.
 - **Compartments**: a grid of dividers, up to 10 × 10, of any thickness and height. They always stop
   short of the lid. **Scooped floors** curve each compartment's floor up into its end walls along
   the box's length (its longer side, or swapped to the shorter one), so small parts slide up and out
@@ -52,11 +53,15 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
 | Lid thickness (sliding) | 2 mm | The panel in the grooves |
 | Groove depth | 1 mm | Into the walls; at least 0.6 mm of wall is always left beside it |
 | Rail above the lid | 1.2 mm | The strip of wall over the groove |
-| Fit clearance | 0.2 mm | Gap between lid and box on each side (lift-off and sliding) |
+| Fit clearance | 0.2 mm | Gap between lid (or a hinged lid's ridge) and box on each side |
 | Hinge pin: filament | 1.75 mm | Or 2.85 mm. The stats say how long to cut it |
 | Knuckle diameter | 7 mm | Made bigger if the pin or the lid's thickness needs it |
 | Pin hole clearance | 0.3 mm | The hole is the filament's diameter plus this |
 | Hinge gap | 0.4 mm | Between neighbouring knuckles, and between the lid's back edge and the knuckles |
+| Ridge (hinged) | on | Under the lid's front and sides, inside the walls; the sides stop short of the back so the lid can swing |
+| Ridge depth, thickness | 2, 1.2 mm | Thinner flexes more, for an easier catch |
+| Catch (hinged, needs the ridge) | on | A 45° wedge on the front ridge snaps into a V-groove in the front wall, 20 mm long |
+| Catch grip | 0.3 mm | How far the wedge reaches into the groove. More is firmer |
 | **Compartments** | | |
 | Across, Front to back | 1, 1 | |
 | Divider thickness | 1.2 mm | |
@@ -77,7 +82,8 @@ lid is too tight or loose, change the fit clearance by 0.05 mm at a time.
 webs slope at 45°). Cut a piece of filament to the length shown under *Hinge pin*, straighten it,
 and push it through the knuckles with the lid closed. If it's loose, a dab of glue or a melted
 end keeps it in; if it won't go in, raise the pin hole clearance by 0.05 mm. The lid opens to
-about 180°, and rests closed under its own weight (there's no catch).
+about 180°. The catch clicks as it closes; if it's too stiff or too weak, change the catch grip by
+0.05 mm (or make the ridge thinner to let it flex more).
 
 ## Development
 
@@ -95,5 +101,5 @@ about 180°, and rests closed under its own weight (there's no catch).
 
 - A setting for the print bed's size (250 mm square now: `bed` in the engine).
 - Text or a label embossed on the lid (opentype.js, like gpx2stl's label).
-- A catch or magnet pocket to hold a hinged lid shut; snap-fit lids; stackable boxes (a foot that fits the box below).
+- A magnet pocket as another way to hold a hinged lid shut; snap-fit lids; stackable boxes (a foot that fits the box below).
 - Removable divider inserts; uneven compartment widths.
