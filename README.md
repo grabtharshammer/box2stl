@@ -3,6 +3,8 @@
 Make a 3D-printable box to your own sizes, with compartments and a lift-off or sliding lid, and
 download it as an STL.
 
+**Use it here: <https://grabtharshammer.github.io/box2stl/>**. Nothing to install.
+
 Everything runs in your browser; nothing is uploaded. It's a static site in `web/` with nothing
 to install: serve the folder (or open it from GitHub Pages). Sister project of
 [gpx2stl](https://github.com/grabtharshammer/gpx2stl) and [img2stl](https://github.com/grabtharshammer/img2stl).
