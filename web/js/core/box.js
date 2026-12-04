@@ -12,10 +12,11 @@ export const DEFAULTS = {
   measure: "outside",           // the sizes are the "outside" of the closed box, or its "inside"
   width: 80, depth: 60, height: 40,
   wall: 2, floor: 1.6, radius: 4,
-  lid: "lift",                  // "none" | "lift" (a plate with a lip that fits inside) | "slide"
+  lid: "lift",                  // "none" | "lift" (a plate with a lip that fits inside) | "slide" | "hinge"
   lidTop: 2, lipDepth: 5, lipWall: 1.2,
   slideThick: 2, groove: 1, rail: 1.2,
   clearance: 0.2,               // gap between lid and box, per side
+  pin: 1.75, pinClear: 0.3, knuckle: 7, hingeGap: 0.4,   // hinge: filament pin, hole = pin + pinClear, knuckle diameter, gaps
   cols: 1, rows: 1, divider: 1.2, dividerHeight: 100,   // dividerHeight: % of the most there's room for
   scoop: false, scoopRadius: 12,   // compartment floors that curve up into the end walls
   scoopAxis: "long",               // the curves run along the box's "long" side, or swapped: its "short" side
@@ -44,7 +45,7 @@ export function buildBox(options, { manifold }) {
     const prism = (cs, z0, z1) => keep(keep(cs.extrude(z1 - z0)).translate([0, 0, z0]));
     const notes = [];
 
-    const lift = o.lid === "lift", slide = o.lid === "slide", c = o.clearance, wall = o.wall;
+    const lift = o.lid === "lift", slide = o.lid === "slide", hinge = o.lid === "hinge", c = o.clearance, wall = o.wall;
     // a sliding lid runs in a groove cut into the walls; it may not cut them thinner than MIN_SKIN
     let g = 0;
     if (slide) {
@@ -53,13 +54,13 @@ export function buildBox(options, { manifold }) {
       if (g < o.groove - 1e-6) notes.push(`The lid's groove is ${fmt(g)} mm deep, not ${fmt(o.groove)}, so ${MIN_SKIN} mm of wall is left beside it.`);
     }
     const slot = slide ? o.slideThick + c : 0;                  // the groove's height
-    const above = lift ? o.lidTop : slide ? slot + o.rail : 0;   // closed box: lid and rails over the inside
+    const above = lift || hinge ? o.lidTop : slide ? slot + o.rail : 0;   // closed box: lid and rails over the inside
 
     let W, D, H;   // outside, closed
     if (o.measure === "inside") { W = o.width + 2 * wall; D = o.depth + 2 * wall; H = o.floor + o.height + above; }
     else { W = o.width; D = o.depth; H = o.height; }
     const iw = W - 2 * wall, id = D - 2 * wall;
-    const bodyH = lift ? H - o.lidTop : H;            // top of the box's walls
+    const bodyH = lift || hinge ? H - o.lidTop : H;   // top of the box's walls
     const roof = slide ? H - o.rail - slot : bodyH;   // underside of the lid
     const innerH = roof - o.floor;
     if (iw < 2 || id < 2) throw new Error("The walls leave no room inside. Make the box bigger or the walls thinner.");
@@ -152,7 +153,49 @@ export function buildBox(options, { manifold }) {
       topCS = keep(CrossSection.union([rr(iw, id, ri), rect(-iw / 2, iw / 2, -D / 2 - 2, 0)]));
       cuts.push(prism(grooveCS, roof, roof + slot), prism(topCS, roof + slot * 0.25, top));
     }
-    const box = keep(keep(prism(rr(W, D, r), 0, bodyH)).subtract(keep(Manifold.union(cuts))));
+    let box = keep(keep(prism(rr(W, D, r), 0, bodyH)).subtract(keep(Manifold.union(cuts))));
+
+    // ---- the hinge: knuckles behind the back wall (+y), alternately on the box (both ends) and the
+    // lid, with a hole through them all for a length of filament as the pin. The axis runs along x,
+    // one knuckle radius below the top, so the knuckles' tops are flush with the lid's top. Each
+    // knuckle's web slopes at 45° or steeper, so the box (upright) and the lid (upside down) print
+    // without supports. The lid's back edge stays hingeGap clear of the knuckles, and neighbouring
+    // knuckles hingeGap apart, so it swings freely (tests swing it to 110°)
+    let hingeInfo = null, lidKnuckles = null, pinHole = null;
+    if (hinge) {
+      const gap = o.hingeGap, hole = (o.pin + o.pinClear) / 2;
+      let R = o.knuckle / 2;
+      if (R < hole + 1.2) R = hole + 1.2;
+      if (R < o.lidTop + 1) R = o.lidTop + 1;
+      if (R > o.knuckle / 2 + 1e-6) notes.push(`The hinge knuckles are ${fmt(2 * R)} mm across, to fit round the pin and the lid's thickness.`);
+      const ya = D / 2 + gap + R, za = H - R, wallY = D / 2 - 0.5;   // the axis; wallY: knuckles reach into the wall
+      const low = za - R - (ya - wallY);                              // the bottom of the box knuckles' web
+      if (low < 0.5) throw new Error(`The box is too short for the hinge. Make it at least ${Math.ceil(H - low + 0.5)} mm tall, or the knuckles smaller.`);
+      const flat = W - 2 * Math.max(r, wall) - 2;   // the straight part of the back wall
+      let n = Math.max(3, Math.round((flat + gap) / (10 + gap)));
+      if (n % 2 === 0) n--;
+      const k = (flat - (n - 1) * gap) / n;
+      if (n < 3 || k < 3) throw new Error("The box is too narrow for a hinge. Make it wider, or the corner radius smaller.");
+      const circle = keep(keep(CrossSection.circle(R, segs(R))).translate([ya, za]));
+      // a point for hull(): a speck just inside (y, z), so nothing reaches past the lid's top face
+      const pt = (y, z) => keep(keep(CrossSection.square([0.001, 0.001])).translate([y, z - 0.001]));
+      // profiles in (y, z): the box's knuckle hangs from the wall on a 45° web; the lid's is joined
+      // to its plate and filled to its top face at 45° at the back, and kept clear of the wall
+      const boxProfile = keep(CrossSection.hull([circle, pt(wallY, za), pt(wallY, low)]));
+      const lidProfile = keep(keep(CrossSection.hull([circle, pt(D / 2 - 0.5, H), pt(ya + 0.414 * R, H)]))
+        .subtract(rect(-D, D / 2 + gap / 2, -1, bodyH)));
+      // a profile stood along x, from x0 to x1: extruded along z, then (y, z, x) -> (x, y, z)
+      const along = (cs, x0, x1) => keep(keep(keep(cs.extrude(x1 - x0)).rotate([90, 0, 90])).translate([x0, 0, 0]));
+      const boxK = [], lidK = [];
+      for (let i = 0; i < n; i++) {
+        const x0 = -flat / 2 + i * (k + gap);
+        (i % 2 ? lidK : boxK).push(along(i % 2 ? lidProfile : boxProfile, x0, x0 + k));
+      }
+      pinHole = keep(keep(keep(Manifold.cylinder(flat + 2, hole, hole, segs(hole))).rotate([0, 90, 0])).translate([-flat / 2 - 1, ya, za]));
+      box = keep(keep(Manifold.union([box, ...boxK])).subtract(pinHole));
+      lidKnuckles = lidK;
+      hingeInfo = { knuckles: n, pinLength: flat, pin: o.pin, hole: 2 * hole, diameter: 2 * R, axis: { y: ya, z: za } };
+    }
 
     // ---- the lid, made where it sits on the closed box, then turned and moved to print
     let lid = null, closed = null;
@@ -163,6 +206,11 @@ export function buildBox(options, { manifold }) {
       // printed top down: turned over (about x), so the lip points up
       lid = keep(keep(raw.rotate([180, 0, 0])).translate([0, 0, H]));
       closed = { flip: true, x: 0, y: 0, z: H };
+    } else if (hinge) {
+      // a flat plate and its knuckles; printed top down like the lift-off lid
+      const raw = keep(keep(Manifold.union([prism(rr(W, D, r), bodyH, H), ...lidKnuckles])).subtract(pinHole));
+      lid = keep(keep(raw.rotate([180, 0, 0])).translate([0, 0, H]));
+      closed = { flip: true, x: 0, y: 0, z: H, hinge: hingeInfo.axis };
     } else if (slide) {
       // the plate runs in the groove and the top fills the rails' opening, both a clearance smaller
       // and cut off at the box's front face; the top is flush with the box's top when it's closed
@@ -190,6 +238,12 @@ export function buildBox(options, { manifold }) {
     if (o.check && lid) {
       const onBox = keep(keep(closed.flip ? lid.rotate([180, 0, 0]) : lid).translate([closed.x, closed.y, closed.z]));
       fit = { closed: keep(onBox.intersect(box)).volume() };
+      if (hinge) {
+        // swung open about the pin in 5° steps
+        const { y, z } = hingeInfo.axis, steps = [];
+        for (let a = 5; a <= 110; a += 5) steps.push(keep(keep(keep(onBox.translate([0, -y, -z])).rotate([-a, 0, 0])).translate([0, y, z])));
+        fit.swing = keep(keep(Manifold.union(steps)).intersect(box)).volume();
+      }
       if (slide) {
         const steps = [];
         for (let s = 1; s <= D + 1; s++) steps.push(keep(onBox.translate([0, -s, 0])));
@@ -212,7 +266,7 @@ export function buildBox(options, { manifold }) {
         compartments: dividers ? { cols, rows, width: cw, depth: ch, height: dTop - o.floor } : null, scoop,
         capacity, volume: (box.volume() + (lid?.volume() ?? 0)) / 1000,
         triangles: box.numTri() + (lid?.numTri() ?? 0), genus: { box: box.genus(), lid: lid?.genus() ?? null },
-        lid: o.lid, notes, fit, bed: { fits: bed.fits, size: bed.size },
+        lid: o.lid, hinge: hingeInfo, notes, fit, bed: { fits: bed.fits, size: bed.size },
       },
     };
   } finally {
@@ -225,5 +279,6 @@ function part(name, m) {
   const positions = new Float32Array((v.length / np) * 3);
   for (let i = 0, k = 0; i < v.length; i += np, k += 3) { positions[k] = v[i]; positions[k + 1] = v[i + 1]; positions[k + 2] = v[i + 2]; }
   const bb = m.boundingBox();
-  return { name, positions, indices: new Uint32Array(g.triVerts), size: [0, 1, 2].map((i) => bb.max[i] - bb.min[i]) };
+  return { name, positions, indices: new Uint32Array(g.triVerts), size: [0, 1, 2].map((i) => bb.max[i] - bb.min[i]),
+           center: [0, 1].map((i) => (bb.min[i] + bb.max[i]) / 2) };   // a hinge makes parts off-centre
 }

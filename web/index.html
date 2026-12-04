@@ -63,10 +63,22 @@
             <button type="button" data-v="none">None</button>
             <button type="button" data-v="lift" title="A plate with a lip underneath that fits inside the box">Lift-off</button>
             <button type="button" data-v="slide" title="A panel that slides in grooves in the walls, out through the front">Sliding</button>
+            <button type="button" data-v="hinge" title="Hinged at the back, on a short length of filament as the pin">Hinged</button>
           </div>
         </div>
         <p class="area-note" id="lid-note"></p>
+        <div id="lidtop-controls"></div>
         <div id="lift-controls"></div>
+        <div id="hinge-controls">
+          <div class="field">
+            <span class="label">Hinge pin: filament</span>
+            <div class="seg" id="pin" role="radiogroup" aria-label="Hinge pin: filament">
+              <button type="button" data-v="1.75">1.75 mm</button>
+              <button type="button" data-v="2.85">2.85 mm</button>
+            </div>
+          </div>
+          <div id="hinge-sliders"></div>
+        </div>
         <div id="slide-controls"></div>
         <div id="fit-controls"></div>
       </section>
@@ -119,7 +131,7 @@
         </div>
         <div class="view-seg seg" id="view" role="radiogroup" aria-label="Show">
           <button type="button" data-v="print" title="Every part as it goes on the print bed">To print</button>
-          <button type="button" data-v="closed" title="The lid on the box (a sliding lid part way out)">Assembled</button>
+          <button type="button" data-v="closed" title="The lid on the box (lifted off it a little, a sliding lid part way out, a hinged lid open)">Assembled</button>
         </div>
         <div class="viewer-tools">
           <button type="button" id="reset-view" title="Reset view" aria-label="Reset view">

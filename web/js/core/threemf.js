@@ -2,6 +2,8 @@
 // bed, so a slicer shows them as separate objects on one plate. A 3MF is a zip of XML files; the
 // entries here are stored uncompressed (allowed by the format), so no compression library is needed.
 
+import { origin } from "./layout.js";
+
 const enc = new TextEncoder();
 
 /**
@@ -18,7 +20,7 @@ export function write3mf(parts, { bed = 250, title = "box2stl" } = {}) {
     objects.push(`<object id="${id}" name="${xml(p.name)}" type="model"><mesh><vertices>${v.join("")}</vertices><triangles>${t.join("")}</triangles></mesh></object>`);
     // 3MF transforms are 3 x 4, applied to row vectors: x' = x m00 + y m10 + z m20 + m30, etc.
     // A quarter turn about z sends (x, y) to (-y, x)
-    const { x, y, rot } = p.print ?? { x: 0, y: 0, rot: 0 }, tx = num(x + bed / 2), ty = num(y + bed / 2);
+    const { x, y, rot } = p.print ? origin(p) : { x: 0, y: 0, rot: 0 }, tx = num(x + bed / 2), ty = num(y + bed / 2);
     items.push(`<item objectid="${id}" transform="${rot ? "0 1 0 -1 0 0" : "1 0 0 0 1 0"} 0 0 1 ${tx} ${ty} 0"/>`);
   });
   const model = `<?xml version="1.0" encoding="UTF-8"?>

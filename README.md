@@ -16,8 +16,9 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
 - **Wall** and **floor thickness**, and rounded upright **corners**.
 - **Lid**: none, **lift-off** (a plate with a lip underneath that fits just inside the walls), or
   **sliding** (a panel that runs in grooves in the side and back walls and comes out through the
-  front, flush with the top when closed, with grip lines near the front). A **fit clearance** sets
-  how snug it is.
+  front, flush with the top when closed, with grip lines near the front), or **hinged** (knuckles
+  along the back, alternately on the box and the lid, with a short length of **1.75 or 2.85 mm
+  filament as the hinge pin**). A **fit clearance** sets how snug a lift-off or sliding lid is.
 - **Compartments**: a grid of dividers, up to 10 × 10, of any thickness and height. They always stop
   short of the lid. **Scooped floors** curve each compartment's floor up into its end walls along
   the box's length (its longer side, or swapped to the shorter one), so small parts slide up and out
@@ -44,14 +45,18 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
 | Wall thickness | 2 mm | |
 | Floor thickness | 1.6 mm | |
 | Corner radius | 4 mm | Outside; the inside corners are rounded by this less the wall |
-| **Lid** | Lift-off | None, Lift-off, Sliding |
-| Lid thickness (lift-off) | 2 mm | The plate on top |
+| **Lid** | Lift-off | None, Lift-off, Sliding, Hinged |
+| Lid thickness (lift-off, hinged) | 2 mm | The plate on top |
 | Lip depth | 5 mm | How far the lip reaches into the box |
 | Lip wall | 1.2 mm | |
 | Lid thickness (sliding) | 2 mm | The panel in the grooves |
 | Groove depth | 1 mm | Into the walls; at least 0.6 mm of wall is always left beside it |
 | Rail above the lid | 1.2 mm | The strip of wall over the groove |
-| Fit clearance | 0.2 mm | Gap between lid and box on each side |
+| Fit clearance | 0.2 mm | Gap between lid and box on each side (lift-off and sliding) |
+| Hinge pin: filament | 1.75 mm | Or 2.85 mm. The stats say how long to cut it |
+| Knuckle diameter | 7 mm | Made bigger if the pin or the lid's thickness needs it |
+| Pin hole clearance | 0.3 mm | The hole is the filament's diameter plus this |
+| Hinge gap | 0.4 mm | Between neighbouring knuckles, and between the lid's back edge and the knuckles |
 | **Compartments** | | |
 | Across, Front to back | 1, 1 | |
 | Divider thickness | 1.2 mm | |
@@ -67,6 +72,12 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
 Print the parts as they're laid out: the box open side up, a lift-off lid upside down (lip up), a
 sliding lid flat. No supports; the sliding lid's grooves are short overhangs that print fine. If a
 lid is too tight or loose, change the fit clearance by 0.05 mm at a time.
+
+**Hinged lid**: the box prints upright and the lid upside down, both without supports (the knuckles'
+webs slope at 45°). Cut a piece of filament to the length shown under *Hinge pin*, straighten it,
+and push it through the knuckles with the lid closed. If it's loose, a dab of glue or a melted
+end keeps it in; if it won't go in, raise the pin hole clearance by 0.05 mm. The lid opens to
+about 180°, and rests closed under its own weight (there's no catch).
 
 ## Development
 
@@ -84,5 +95,5 @@ lid is too tight or loose, change the fit clearance by 0.05 mm at a time.
 
 - A setting for the print bed's size (250 mm square now: `bed` in the engine).
 - Text or a label embossed on the lid (opentype.js, like gpx2stl's label).
-- Snap-fit or hinged lids; stackable boxes (a foot that fits the box below).
+- A catch or magnet pocket to hold a hinged lid shut; snap-fit lids; stackable boxes (a foot that fits the box below).
 - Removable divider inserts; uneven compartment widths.

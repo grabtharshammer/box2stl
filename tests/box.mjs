@@ -36,10 +36,14 @@ function build(opts, label) {
     check(openEdges(p) === 0, `${label}: ${p.name} is closed`);
     check(near(zMin(p), 0, 1e-4), `${label}: ${p.name} sits on z = 0`);
   }
-  check(m.stats.genus.box === 0, `${label}: box is one piece without holes through it (genus ${m.stats.genus.box})`);
+  // a hinge's pin hole goes through each knuckle: one hole per knuckle, and none anywhere else
+  const h = m.stats.hinge, want = h ? [(h.knuckles + 1) / 2, (h.knuckles - 1) / 2] : [0, 0];
+  check(m.stats.genus.box === want[0], `${label}: box is one piece, holes only through hinge knuckles (genus ${m.stats.genus.box})`);
+  if (m.stats.genus.lid !== null) check(m.stats.genus.lid === want[1], `${label}: lid is one piece, holes only through hinge knuckles (genus ${m.stats.genus.lid})`);
   const fit = m.stats.fit;
   if (fit) {
     check(fit.closed < 1e-3, `${label}: the closed lid doesn't run into the box (${fit.closed.toFixed(4)} mm³)`);
+    if (fit.swing !== undefined) check(fit.swing < 1e-3, `${label}: the lid swings open to 110° freely (${fit.swing.toFixed(4)} mm³)`);
     if (fit.sliding !== undefined) check(fit.sliding < 1e-3, `${label}: the lid slides out freely (${fit.sliding.toFixed(4)} mm³)`);
   }
   return m;
@@ -79,6 +83,20 @@ const compNone = build({ cols: 4, rows: 1, lid: "none" }, "4 compartments, no li
 check(near(compNone.stats.compartments.height, 40 - 1.6), "compartments, no lid: dividers reach the top");
 build({ cols: 2, rows: 3, dividerHeight: 50, lid: "slide" }, "half-height dividers, sliding lid");
 build({ cols: 2, rows: 2, radius: 0, lid: "none", segLen: 0.25 }, "square, fine curves");
+
+// hinged lid: knuckles behind the back wall, a filament pin through them
+const hg = build({ lid: "hinge" }, "hinged lid");
+check(hg.stats.hinge.knuckles % 2 === 1 && hg.stats.hinge.knuckles >= 3, `hinge: an odd number of knuckles (${hg.stats.hinge.knuckles}), the box's at both ends`);
+check(near(hg.stats.hinge.pinLength, 80 - 2 * 4 - 2) && near(hg.stats.hinge.hole, 2.05), `hinge: pin ${hg.stats.hinge.pinLength} mm long in a ${hg.stats.hinge.hole} mm hole`);
+check(near(hg.parts[0].size[2], 40) && near(hg.parts[0].size[1], 60 + 0.4 + 7, 0.05), "hinge: box knuckles reach the top and stick out behind by gap + diameter");
+check(near(hg.parts[1].size[2], 7), "hinge: the lid prints as tall as its knuckles");
+build({ lid: "hinge", radius: 0, cols: 2, rows: 2, scoop: true }, "hinged lid, square, compartments, scooped");
+build({ lid: "hinge", pin: 2.85, knuckle: 9, lidTop: 3, width: 150, depth: 100, height: 60 }, "hinged lid for 2.85 mm filament");
+build({ lid: "hinge", measure: "inside", width: 40, depth: 30, height: 15, segLen: 0.25 }, "small hinged box, fine curves");
+const bump = build({ lid: "hinge", knuckle: 4, lidTop: 4 }, "hinged lid, knuckles too small");
+check(bump.stats.notes.some((n) => /knuckles are 10 mm across/.test(n)), "hinge: knuckles grown to fit round the lid and pin, with a note");
+try { buildBox({ lid: "hinge", height: 10 }, { manifold }); check(false, "hinge on a 12 mm box: should fail"); }
+catch (e) { check(/too short for the hinge/.test(e.message), `hinge, too short: "${e.message}"`); }
 
 // scooped floors: the floor curves up into the end walls along the longer side only
 const lowest = (m, x, tol = 0.05) => {   // lowest inside point of the box within tol of this x (above its bottom)

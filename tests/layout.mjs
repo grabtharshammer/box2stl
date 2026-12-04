@@ -47,12 +47,16 @@ const big = layout({ width: 240, depth: 240 }, "240 × 240");
 check(!big.stats.bed.fits && big.stats.notes.some((n) => /don't fit on a 250 × 250 mm print bed together/.test(n)), "240 × 240: warns the parts don't fit together");
 const huge = layout({ width: 260, depth: 100, lid: "none" }, "260 wide, no lid");
 check(!huge.stats.bed.fits && huge.stats.notes.some((n) => /box is 260 × 100 mm, bigger than/.test(n)), "260 wide: warns the box is bigger than the bed");
+const hinged = layout({ lid: "hinge" }, "hinged lid (off-centre parts)");
+check(hinged.stats.bed.fits, "hinged: fits");
 const one = layout({ lid: "none" }, "no lid");
 check(one.stats.bed.fits && one.parts[0].print.x === 0 && one.parts[0].print.y === 0, "no lid: the box in the middle");
 
 // 3MF: a valid zip, the model with one named object per part and a build item each
 const dir = mkdtempSync(join(tmpdir(), "box2stl-3mf-"));
-for (const [label, m] of [["defaults", def], ["turned sliding lid", turn]]) {
+const hingedTurned = buildBox({ lid: "hinge" }, { manifold });
+hingedTurned.parts[0].print = { ...hingedTurned.parts[0].print, rot: 90 };
+for (const [label, m] of [["defaults", def], ["turned sliding lid", turn], ["hinged", hinged], ["hinged, box turned", hingedTurned]]) {
   const file = join(dir, `${label.replace(/ /g, "_")}.3mf`);
   writeFileSync(file, write3mf(m.parts));
   const out = JSON.parse(execFileSync("python3", ["-I", "-c", `

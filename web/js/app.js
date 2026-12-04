@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { writeStl } from "./core/stl.js";
 import { write3mf } from "./core/threemf.js";
-import { placed } from "./core/layout.js";
+import { placed, origin } from "./core/layout.js";
 import { DEFAULTS } from "./core/box.js";
 import { readUrl, writeUrl, shareUrl, copyText } from "./urlstate.js";
 
@@ -21,8 +21,10 @@ const SLIDERS = {
     { key: "floor", label: "Floor thickness", unit: "mm", min: 0.6, max: 6, step: 0.1 },
     { key: "radius", label: "Corner radius", unit: "mm", min: 0, max: 30, step: 0.5, help: "Rounds the upright corners, outside. Inside they're rounded by this less the wall" },
   ],
-  "lift-controls": [
+  "lidtop-controls": [
     { key: "lidTop", label: "Lid thickness", unit: "mm", min: 1, max: 6, step: 0.1 },
+  ],
+  "lift-controls": [
     { key: "lipDepth", label: "Lip depth", unit: "mm", min: 1, max: 20, step: 0.5, help: "How far the lip under the lid reaches into the box. Deeper holds the lid more firmly" },
     { key: "lipWall", label: "Lip wall", unit: "mm", min: 0.8, max: 4, step: 0.1 },
   ],
@@ -30,6 +32,11 @@ const SLIDERS = {
     { key: "slideThick", label: "Lid thickness", unit: "mm", min: 1, max: 5, step: 0.1, help: "The panel that runs in the grooves. Above it the lid fills the opening, flush with the top" },
     { key: "groove", label: "Groove depth", unit: "mm", min: 0.4, max: 3, step: 0.1, help: "How far the grooves go into the walls; at least 0.6 mm of wall is always left beside them" },
     { key: "rail", label: "Rail above the lid", unit: "mm", min: 0.8, max: 4, step: 0.1, help: "The strip of wall over the groove that holds the lid down" },
+  ],
+  "hinge-sliders": [
+    { key: "knuckle", label: "Knuckle diameter", unit: "mm", min: 4, max: 14, step: 0.5, help: "The round parts the pin runs through. They're made bigger if the pin or lid needs it" },
+    { key: "pinClear", label: "Pin hole clearance", unit: "mm", min: 0, max: 0.8, step: 0.05, help: "The hole is the filament's diameter plus this. Too tight to push the pin in? Add 0.05 at a time" },
+    { key: "hingeGap", label: "Hinge gap", unit: "mm", min: 0.2, max: 1, step: 0.05, help: "Between neighbouring knuckles, and between the lid's back edge and the knuckles" },
   ],
   "fit-controls": [
     { key: "clearance", label: "Fit clearance", unit: "mm", min: 0, max: 0.8, step: 0.05, help: "Gap between lid and box on each side. Bigger is looser; 0.15–0.3 suits most printers" },
@@ -55,7 +62,7 @@ const URL_SCHEMA = {
   ...Object.fromEntries(Object.values(SLIDERS).flat().map((d) => [d.key, { type: "number", min: d.min, max: d.max * 4 }])),
   measure: { type: "enum", values: choices("measure") }, lid: { type: "enum", values: choices("lid") },
   segLen: { type: "enum", values: choices("detail", parseFloat) }, view: { type: "enum", values: choices("view") },
-  scoop: { type: "bool" }, scoopAxis: { type: "enum", values: choices("scoop-axis") },
+  scoop: { type: "bool" }, pin: { type: "enum", values: choices("pin", parseFloat) }, scoopAxis: { type: "enum", values: choices("scoop-axis") },
 };
 
 // a link's settings win over the ones saved in this browser; keys the link leaves out are defaults
@@ -149,7 +156,7 @@ function bindCheck(id, key) {
   return () => { $(id).checked = settings[key]; };
 }
 const syncs = [bindSeg("measure", "measure"), bindSeg("lid", "lid"), bindSeg("detail", "segLen", parseFloat), bindSeg("view", "view"),
-               bindCheck("scoop", "scoop"), bindSeg("scoop-axis", "scoopAxis")];
+               bindCheck("scoop", "scoop"), bindSeg("pin", "pin", parseFloat), bindSeg("scoop-axis", "scoopAxis")];
 
 function syncControls() {
   for (const [k, set] of Object.entries(inputs)) set(settings[k]);
@@ -174,6 +181,7 @@ const LID_NOTES = {
   none: "",
   lift: "A plate with a lip underneath that fits just inside the walls. It prints upside down, lip up.",
   slide: "A panel that slides in grooves in the walls and out through the front, flush with the top when closed. It prints flat, as it sits.",
+  hinge: "Hinged along the back: knuckles on the box and lid take a short length of filament as the pin. The lid prints upside down, the box upright, no supports.",
 };
 function changed() {
   save();
@@ -181,9 +189,11 @@ function changed() {
   $("measure-help").textContent = settings.measure === "outside"
     ? (lid === "none" ? "Measured on the outside" : "Measured on the outside of the closed box, lid included")
     : (lid === "none" ? "Wall to wall, and floor to the top" : "Wall to wall, and floor to the underside of the lid");
+  $("lidtop-controls").hidden = lid !== "lift" && lid !== "hinge";
   $("lift-controls").hidden = lid !== "lift";
+  $("hinge-controls").hidden = lid !== "hinge";
   $("slide-controls").hidden = lid !== "slide";
-  $("fit-controls").hidden = lid === "none";
+  $("fit-controls").hidden = lid === "none" || lid === "hinge";
   $("lid-note").textContent = LID_NOTES[lid];
   $("lid-note").hidden = lid === "none";
   $("divider-controls").hidden = settings.cols * settings.rows <= 1;
@@ -352,13 +362,24 @@ function applyView() {
   for (const p of model.parts) {
     const m = meshes[p.name];
     m.rotation.set(0, 0, 0);
-    if (!closed) { m.position.set(p.print.x, p.print.y, 0); m.rotation.z = p.print.rot ? Math.PI / 2 : 0; continue; }
+    m.matrixAutoUpdate = true;
+    if (!closed) { const at = origin(p); m.position.set(at.x, at.y, 0); m.rotation.z = at.rot ? Math.PI / 2 : 0; continue; }
     if (!p.closed) { m.position.set(0, 0, 0); continue; }
     const c = p.closed;
+    if (c.hinge) {
+      // swung open about the pin: turned over and onto the box, then 100° about the hinge's axis
+      const { y, z } = c.hinge, M = new THREE.Matrix4(), step = new THREE.Matrix4();
+      M.makeRotationX(Math.PI).premultiply(step.makeTranslation(0, 0, c.z));
+      M.premultiply(step.makeTranslation(0, -y, -z)).premultiply(step.makeRotationX((-100 * Math.PI) / 180)).premultiply(step.makeTranslation(0, y, z));
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(M);
+      m.matrixWorldNeedsUpdate = true;
+      continue;
+    }
     m.rotation.x = c.flip ? Math.PI : 0;
     m.position.set(c.x, c.y + (c.slide ? c.slide * p.size[1] * 0.45 : 0), c.z + (c.flip ? Math.max(8, model.stats.outside[2] * 0.45) : 0));
   }
-  const o = model.stats.outside, frame = `${settings.view} ${settings.lid} ${o.map((v) => Math.round(v / 5)).join()}`;
+  const o = model.stats.outside, frame = `${settings.view} ${model.stats.lid} ${o.map((v) => Math.round(v / 5)).join()}`;
   if (framedFor !== frame) { framedFor = frame; fitCamera(); }
   $("legend").textContent = closed ? "Put together · drag to rotate, scroll to zoom" : "As it prints · drag to rotate, scroll to zoom";
   requestRender();
@@ -385,6 +406,7 @@ function showModel(m) {
   const s = m.stats, c = s.compartments;
   const stats = [["Outside", dims(s.outside)], ["Inside", dims(s.inside)]];
   if (c) stats.push(["Compartments", `${c.cols} × ${c.rows}, each ${num(c.width)} × ${num(c.depth)} mm`]);
+  if (s.hinge) stats.push(["Hinge pin", `${s.hinge.pin} mm filament, cut to ${num(s.hinge.pinLength)} mm`]);
   if (s.scoop) stats.push(["Scooped floors", `${num(s.scoop.radius)} mm, ${s.scoop.along === "width" ? "left to right" : "front to back"}`]);
   stats.push(["Holds", `${s.capacity < 1000 ? Math.round(s.capacity) + " ml" : (s.capacity / 1000).toFixed(2) + " l"}`],
              ["Plastic", `${s.volume.toFixed(1)} cm³ (~${Math.round(s.volume * 1.24)} g PLA)`], ["Triangles", s.triangles.toLocaleString()]);
@@ -433,7 +455,7 @@ function merged(parts) {
   return { positions, indices };
 }
 const fileName = (which, ext) => `box_${model.stats.outside.map((x) => num(x)).join("x")}${which ? `_${which}`
-  : settings.lid === "none" ? "" : `_with_${settings.lid === "lift" ? "lift-off" : "sliding"}_lid`}.${ext}`;
+  : settings.lid === "none" ? "" : `_with_${{ lift: "lift-off", slide: "sliding", hinge: "hinged" }[settings.lid]}_lid`}.${ext}`;
 function download(which) {
   if (!model) return;
   const parts = which ? model.parts.filter((p) => p.name === which) : model.parts, name = fileName(which, "stl");

@@ -1,6 +1,6 @@
-// Laying the parts out on the print bed. Each part comes centred on x = y = 0; arrange() gives it
-// a place { x, y, rot } (rot: 0 or 90 degrees about z), so that the whole layout is centred and as
-// compact as it can be. placed() applies that place to a part's points.
+// Laying the parts out on the print bed. arrange() gives each part a place { x, y, rot }: where
+// the middle of its footprint (p.center) goes, turned rot (0 or 90) degrees about z, so that the
+// whole layout is centred and as compact as it can be. placed() applies that place to its points.
 
 export const BED = 250;   // mm, square
 export const GAP = 10;    // between parts
@@ -42,9 +42,15 @@ export function arrange(parts, bed = BED, gap = GAP) {
   return { fits: best.fits, size: best.size, notes };
 }
 
+/** Where the part's own origin goes: { x, y, rot }, so that its middle lands on its place. */
+export function origin(p) {
+  const { x, y, rot } = p.print, [cx, cy] = p.center ?? [0, 0];
+  return { x: x - (rot ? -cy : cx), y: y - (rot ? cx : cy), rot };
+}
+
 /** The part's points moved to its place on the bed (plus an offset, e.g. to a bed corner origin). */
 export function placed(p, dx = 0, dy = 0) {
-  const P = p.positions, out = new Float32Array(P.length), { x, y, rot } = p.print;
+  const P = p.positions, out = new Float32Array(P.length), { x, y, rot } = origin(p);
   for (let i = 0; i < P.length; i += 3) {
     const px = P[i], py = P[i + 1];
     out[i] = (rot ? -py : px) + x + dx;

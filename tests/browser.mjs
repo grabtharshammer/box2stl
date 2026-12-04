@@ -116,6 +116,22 @@ async function run(name, { width, height, dark }) {
   if (!(await page.$eval("#lift-controls", (e) => e.hidden))) fail(`${name}: lift-off lid controls should hide`);
   await page.screenshot({ path: join(shots, `${name}-slide.png`) });
 
+  await click('#lid [data-v="hinge"]');
+  stats = await settle("hinged lid");
+  if (!/Hinge pin 1\.75 mm filament, cut to 70 mm/.test(stats)) fail(`${name}: hinge pin should be 1.75 × 70 mm: ${stats}`);
+  if (await page.$eval("#hinge-controls", (e) => e.hidden) || !(await page.$eval("#fit-controls", (e) => e.hidden))) fail(`${name}: hinge controls should show, fit clearance hide`);
+  await page.screenshot({ path: join(shots, `${name}-hinge.png`) });
+  await click('#view [data-v="print"]');
+  await sleep(300);
+  await page.screenshot({ path: join(shots, `${name}-hinge-print.png`) });
+  await click('#view [data-v="closed"]');
+  await click('#pin [data-v="2.85"]');
+  stats = await settle("hinged lid, 2.85 mm pin");
+  if (!/Hinge pin 2\.85 mm filament/.test(stats)) fail(`${name}: hinge pin should be 2.85 mm: ${stats}`);
+  if (!/lid=hinge/.test(await page.evaluate(() => location.search)) || !/pin=2\.85/.test(await page.evaluate(() => location.search))) fail(`${name}: hinge settings not in the URL`);
+  await click('#pin [data-v="1.75"]');
+  await click('#lid [data-v="slide"]');
+
   await setSlider("cols", 3);
   await setSlider("rows", 2);
   stats = await settle("3 × 2 compartments");

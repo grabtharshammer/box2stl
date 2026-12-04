@@ -32,6 +32,18 @@ This PC has no Node; tests run on mythpi1 (`/usr/bin/chromium`, Node 24 in ~/opt
   the radius is capped at divider height - 0.2 (or under the lid) and half the compartment length.
   The circle is R + 0.02: an exactly tangent circle touching the floor/wall left float32-merged
   duplicate points (open edges), so it crosses them at a shallow angle instead.
+- Hinged lid: axis along x at y = D/2 + hingeGap + R, z = H - R (knuckle tops flush with the lid
+  top). Odd knuckle count over the back wall's flat part (W - 2 max(r, wall) - 2), box knuckles at
+  both ends, hingeGap apart. Box knuckle profile = hull(circle, two points 0.5 into the wall going
+  down at 45°); lid profile = hull(circle, plate top edge, 0.414R behind the axis at the top) less
+  the region in front of the knuckle below bodyH (else it dips into the wall). Profiles are
+  extruded and stood along x with rotate([90, 0, 90]). Pin hole = pin + pinClear through all.
+  hull() points are 0.001 specks placed just inside their point (a centred speck stuck 0.0005 past
+  the lid top, so it didn't sit on z = 0). Genus = number of knuckles per part (tests expect it).
+  `check` swings the closed lid open 5..110° about the axis (rotate x by -a) and intersects.
+  Preview "Assembled" shows it 100° open via a matrix (matrixAutoUpdate off for that mesh).
+- Parts can be off-centre (hinge): part.center = bbox middle; arrange places centres;
+  layout.origin(p) gives where the part's own origin goes (used by placed(), the 3MF, the preview).
 - Bed layout (core/layout.js): `arrange` tries each part turned 0/90° and the row along x or y,
   keeps the fitting layout with the smallest max side (so the default 80 × 60 box stacks front to
   back), centred; sets p.print = { x, y, rot }. Notes when a part alone or the pair won't fit the
