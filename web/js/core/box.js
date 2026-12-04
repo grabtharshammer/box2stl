@@ -248,8 +248,9 @@ export function buildBox(options, { manifold }) {
       closed = { flip: true, x: 0, y: 0, z: H, hinge: hingeInfo.axis };
     } else if (slide) {
       // the plate runs in the groove and the top fills the rails' opening, both a clearance smaller
-      // and cut off at the box's front face; the top is flush with the box's top when it's closed
-      const front = rect(-W, W, -D / 2, D);
+      // and cut to the box's own outline: flush with its front face, its front corners following the
+      // box's rounded corners. The top is flush with the box's top when it's closed
+      const front = rr(W, D, r);
       const shrink = (cs) => (c > 0 ? keep(cs.offset(-c, "Miter", 2)) : cs);
       const plate = prism(keep(shrink(grooveCS).intersect(front)), roof, roof + o.slideThick);
       const cap = prism(keep(shrink(topCS).intersect(front)), roof + o.slideThick - 0.5, H);

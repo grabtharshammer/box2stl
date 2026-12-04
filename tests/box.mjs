@@ -80,6 +80,19 @@ const thin = build({ lid: "slide", wall: 1.2, groove: 1 }, "sliding lid, thin wa
 check(thin.stats.notes.some((n) => /groove is 0.6 mm/.test(n)), "slide, thin walls: groove limited, with a note");
 build({ lid: "slide", radius: 0 }, "sliding lid, square corners");
 build({ lid: "slide", radius: 10, clearance: 0 }, "sliding lid, big corners, no clearance");
+// closed, the sliding lid's front corners follow the box's rounded corners: no point outside its outline
+for (const [opts, label] of [[{ lid: "slide" }, "4 mm corners"], [{ lid: "slide", radius: 12, wall: 3, groove: 1.5 }, "12 mm corners"]]) {
+  const m = buildBox(opts, { manifold }), [W, D] = m.stats.outside, r = opts.radius ?? 4, lid = m.parts[1], P = lid.positions;
+  let out = 0, front = 0;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i] + lid.closed.x, y = P[i + 1] + lid.closed.y;
+    const dx = Math.max(Math.abs(x) - (W / 2 - r), 0), dy = Math.max(Math.abs(y) - (D / 2 - r), 0);
+    out = Math.max(out, Math.hypot(dx, dy) - r);
+    if (dx > 0.5 && y < 0 && Math.abs(Math.hypot(dx, dy) - r) < 1e-3) front++;   // points on the box's corner curve
+  }
+  check(out < 1e-3, `sliding lid, ${label}: nothing sticks out past the box's outline (${out.toFixed(4)} mm)`);
+  check(front > 4, `sliding lid, ${label}: the front corners follow the box's curve (${front} points on it)`);
+}
 
 const comp = build({ cols: 3, rows: 2 }, "3 x 2 compartments");
 check(comp.stats.compartments?.cols === 3 && near(comp.stats.compartments.width, (76 - 2 * 1.2) / 3), "compartments: widths split evenly");

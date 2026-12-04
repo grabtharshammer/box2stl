@@ -19,7 +19,9 @@ This PC has no Node; tests run on mythpi1 (`/usr/bin/chromium`, Node 24 in ~/opt
   face lies level with the box top. Divider top stops under the lid's lip / sliding lid.
 - Sliding lid: groove outline = the outside moved in by (wall - g), so the wall beside it is uniform
   even at big corner radii; open through the front (-y). Rails' opening = inside outline + front
-  slot. The lid = both shrunk by the clearance (Miter offset), clipped at the box's front face.
+  slot. The lid = both shrunk by the clearance (Miter offset), intersected with the box's outer outline
+  rr(W, D, r): flush with the front face, front corners on the box's corner curve (tested: no lid
+  point outside the outline, points on the curve). Removing material can't hurt the slide check.
 - Gotcha (found by the open-edge check): the inside prism and the rails' opening are the same
   outline, but the one via CrossSection.union is rounded a hair differently; where both became the
   wall, float32 merged points and left open edges. The inside now stops at roof + 0.75 slot and the

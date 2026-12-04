@@ -16,7 +16,8 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
 - **Wall** and **floor thickness**, and rounded upright **corners**.
 - **Lid**: none, **lift-off** (a plate with a lip underneath that fits just inside the walls), or
   **sliding** (a panel that runs in grooves in the side and back walls and comes out through the
-  front, flush with the top when closed, with grip lines near the front), or **hinged** (knuckles
+  front, flush with the top and front when closed, its front corners rounded like the box's, with
+  grip lines near the front), or **hinged** (knuckles
   along the back, alternately on the box and the lid, with a short length of **1.75 or 2.85 mm
   filament as the hinge pin**, a **ridge** under the lid that fits just inside the front and sides,
   and a **catch** at the front that clicks shut). A **fit clearance** sets how snug a lid is.
