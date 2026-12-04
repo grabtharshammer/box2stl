@@ -77,6 +77,13 @@
         <div id="divider-controls"></div>
         <label class="check spaced"><input type="checkbox" id="scoop"> Scooped floors, for picking out small parts</label>
         <div id="scoop-body" hidden>
+          <div class="field">
+            <span class="label">The floors curve up along the</span>
+            <div class="seg" id="scoop-axis" role="radiogroup" aria-label="The floors curve up along the">
+              <button type="button" data-v="long" title="Into the end walls of the box's longer side">Long side</button>
+              <button type="button" data-v="short" title="Swapped: into the walls of the box's shorter side">Short side</button>
+            </div>
+          </div>
           <p class="area-note" id="scoop-note"></p>
           <div id="scoop-controls"></div>
         </div>

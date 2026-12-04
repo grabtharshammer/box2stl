@@ -53,7 +53,7 @@ const URL_SCHEMA = {
   ...Object.fromEntries(Object.values(SLIDERS).flat().map((d) => [d.key, { type: "number", min: d.min, max: d.max * 4 }])),
   measure: { type: "enum", values: choices("measure") }, lid: { type: "enum", values: choices("lid") },
   segLen: { type: "enum", values: choices("detail", parseFloat) }, view: { type: "enum", values: choices("view") },
-  scoop: { type: "bool" },
+  scoop: { type: "bool" }, scoopAxis: { type: "enum", values: choices("scoop-axis") },
 };
 
 // a link's settings win over the ones saved in this browser; keys the link leaves out are defaults
@@ -147,7 +147,7 @@ function bindCheck(id, key) {
   return () => { $(id).checked = settings[key]; };
 }
 const syncs = [bindSeg("measure", "measure"), bindSeg("lid", "lid"), bindSeg("detail", "segLen", parseFloat), bindSeg("view", "view"),
-               bindCheck("scoop", "scoop")];
+               bindCheck("scoop", "scoop"), bindSeg("scoop-axis", "scoopAxis")];
 
 function syncControls() {
   for (const [k, set] of Object.entries(inputs)) set(settings[k]);
@@ -186,9 +186,10 @@ function changed() {
   $("lid-note").hidden = lid === "none";
   $("divider-controls").hidden = settings.cols * settings.rows <= 1;
   $("scoop-body").hidden = !settings.scoop;
-  // the engine runs the curves along the longer side (the same either way round, inside or out)
-  const [across, ends] = settings.width >= settings.depth ? ["left to right", "left and right"] : ["front to back", "front and back"];
-  $("scoop-note").textContent = `Along the box's length, ${across} here: each compartment's floor curves up into its ${ends} walls, so small parts slide up and out. The sides stay upright.`;
+  // as the engine decides it: the longer side (the same inside or out), unless swapped to the shorter
+  const [across, ends] = (settings.width >= settings.depth) === (settings.scoopAxis !== "short")
+    ? ["left to right", "left and right"] : ["front to back", "front and back"];
+  $("scoop-note").textContent = `${across[0].toUpperCase() + across.slice(1)} here: each compartment's floor curves up into its ${ends} walls, so small parts slide up and out. The other sides stay upright.`;
   if (model) applyView();
   scheduleBuild();
 }

@@ -95,6 +95,11 @@ check(lowest(sc, insideFace) > 1.6 + 9, `scoop: the floor has risen the full rad
 check(near(lowest(sc, insideFace - 9.6, 0.3), 1.6, 0.001), `scoop: and back down to the floor a radius away from it (${lowest(sc, insideFace - 9.6, 0.3).toFixed(3)})`);
 const scLong = build({ width: 50, depth: 120, scoop: true, lid: "slide" }, "deep box, one compartment, scooped, sliding lid");
 check(scLong.stats.scoop?.along === "depth", "scoop: along the depth when that's the longer side");
+const swapped = build({ cols: 3, rows: 2, scoop: true, scoopRadius: 10, scoopAxis: "short" }, "3 x 2, scooped along the short side");
+check(swapped.stats.scoop?.along === "depth" && near(swapped.stats.scoop.radius, 10), "scoop swapped: along the depth, the shorter side");
+check(lowest(swapped, insideFace) < 1.6 + 1, "scoop swapped: no curve into the left and right walls");
+const swappedDeep = build({ width: 50, depth: 120, scoop: true, scoopAxis: "short" }, "deep box, scooped along the short side");
+check(swappedDeep.stats.scoop?.along === "width", "scoop swapped: along the width when the box is deeper than wide");
 const tall = build({ cols: 4, scoop: true, scoopRadius: 30, dividerHeight: 40 }, "big scoop radius, low dividers");
 check(tall.stats.scoop.radius < 30 && tall.stats.notes.some((n) => /scooped floors' radius/.test(n)), "scoop: radius limited to the dividers' height, with a note");
 

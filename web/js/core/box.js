@@ -15,7 +15,8 @@ export const DEFAULTS = {
   slideThick: 2, groove: 1, rail: 1.2,
   clearance: 0.2,               // gap between lid and box, per side
   cols: 1, rows: 1, divider: 1.2, dividerHeight: 100,   // dividerHeight: % of the most there's room for
-  scoop: false, scoopRadius: 12,   // compartment floors that curve up into the end walls, along the length
+  scoop: false, scoopRadius: 12,   // compartment floors that curve up into the end walls
+  scoopAxis: "long",               // the curves run along the box's "long" side, or swapped: its "short" side
   segLen: 0.5,                  // longest straight piece on a curve, mm
 };
 const MIN_SKIN = 0.6;           // the least wall left outside a sliding lid's groove
@@ -103,13 +104,13 @@ export function buildBox(options, { manifold }) {
       inside = keep(inside.subtract(keep(Manifold.union(bars))));
     }
     // scooped floors: in each compartment the floor curves up into the two end walls along the
-    // box's length (its longer side), so small parts slide up and out; the sides stay upright.
+    // box's length (its longer side; scoopAxis "short" swaps it), so small parts slide up and out; the sides stay upright.
     // Each curve is a block less a cylinder, taken out of the inside tool. It reaches 0.5 mm into
     // the end walls and below the floor, and half a divider into the side dividers, which it can't
     // rise above: its radius stays under the dividers' height
     let scoop = null;
     if (o.scoop) {
-      const alongX = W >= D, n = dividers ? (alongX ? cols : rows) : 1, m = dividers ? (alongX ? rows : cols) : 1;
+      const alongX = (W >= D) === (o.scoopAxis !== "short"), n = dividers ? (alongX ? cols : rows) : 1, m = dividers ? (alongX ? rows : cols) : 1;
       const len = alongX ? (dividers ? cw : iw) : (dividers ? ch : id), span = alongX ? (dividers ? ch : id) : (dividers ? cw : iw);
       const L = alongX ? iw : id, S = alongX ? id : iw;
       const room = (dividers ? dTop : maxTop) - o.floor - 0.2;

@@ -24,7 +24,8 @@ This PC has no Node; tests run on mythpi1 (`/usr/bin/chromium`, Node 24 in ~/opt
   outline, but the one via CrossSection.union is rounded a hair differently; where both became the
   wall, float32 merged points and left open edges. The inside now stops at roof + 0.75 slot and the
   opening starts at roof + 0.25 slot, so they only meet inside the groove.
-- Scooped floors (`scoop`, `scoopRadius`): along the longer side (W >= D -> x). Per compartment, two
+- Scooped floors (`scoop`, `scoopRadius`, `scoopAxis` long|short): along the longer side (W >= D -> x),
+  or the shorter with scoopAxis "short". Per compartment, two
   pieces (block less a circle, in the (along, z) plane, extruded across the compartment and stood
   up with rotate [90,0,0]; turned 90° about z and mirrored for y) are subtracted from the inside
   tool. They reach 0.5 into end walls and below the floor, half a divider into side dividers, so

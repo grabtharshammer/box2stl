@@ -116,6 +116,12 @@ async function run(name, { width, height, dark }) {
   stats = await settle("scooped floors");
   if (!/Scooped floors 12 mm, left to right/.test(stats)) fail(`${name}: scooped floors should run left to right, 12 mm: ${stats}`);
   if (await page.$eval("#scoop-body", (e) => e.hidden)) fail(`${name}: scoop radius should show`);
+  await click('#scoop-axis [data-v="short"]');
+  stats = await settle("scooped floors, swapped");
+  if (!/Scooped floors 12 mm, front to back/.test(stats)) fail(`${name}: swapped scoops should run front to back: ${stats}`);
+  if (!/^Front to back here/.test(await page.$eval("#scoop-note", (e) => e.textContent))) fail(`${name}: scoop note should say front to back`);
+  if (!/scoopAxis=short/.test(await page.evaluate(() => location.search))) fail(`${name}: scoopAxis not in the URL`);
+  await click('#scoop-axis [data-v="long"]');
   await page.screenshot({ path: join(shots, `${name}-scoop.png`) });
   const search = await page.evaluate(() => location.search);
   if (!/lid=slide/.test(search) || !/cols=3/.test(search) || !/scoop=1/.test(search)) fail(`${name}: settings not in the URL: ${search}`);
