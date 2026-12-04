@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { writeStl } from "./core/stl.js";
+import { write3mf } from "./core/threemf.js";
+import { placed } from "./core/layout.js";
 import { DEFAULTS } from "./core/box.js";
 import { readUrl, writeUrl, shareUrl, copyText } from "./urlstate.js";
 
@@ -350,7 +352,8 @@ function applyView() {
   for (const p of model.parts) {
     const m = meshes[p.name];
     m.rotation.set(0, 0, 0);
-    if (!closed || !p.closed) { m.position.set(p.print?.x ?? 0, p.print?.y ?? 0, 0); if (closed) m.position.x = 0; continue; }
+    if (!closed) { m.position.set(p.print.x, p.print.y, 0); m.rotation.z = p.print.rot ? Math.PI / 2 : 0; continue; }
+    if (!p.closed) { m.position.set(0, 0, 0); continue; }
     const c = p.closed;
     m.rotation.x = c.flip ? Math.PI : 0;
     m.position.set(c.x, c.y + (c.slide ? c.slide * p.size[1] * 0.45 : 0), c.z + (c.flip ? Math.max(8, model.stats.outside[2] * 0.45) : 0));
@@ -387,6 +390,7 @@ function showModel(m) {
              ["Plastic", `${s.volume.toFixed(1)} cm³ (~${Math.round(s.volume * 1.24)} g PLA)`], ["Triangles", s.triangles.toLocaleString()]);
   $("stats").innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
   $("download-size").textContent = `(${fmtMB(84 + 50 * s.triangles)})`;
+  $("download-3mf").title = m.parts.length > 1 ? "The box and the lid as separate objects on one plate" : "The box as a 3MF";
   $("part-links").hidden = m.parts.length < 2;
   $("notes").innerHTML = s.notes.map((n) => `<li>${n}</li>`).join("");
   $("notes").hidden = !s.notes.length;
@@ -416,29 +420,32 @@ function saveBlob(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-// the parts in one mesh, moved to where they're laid out on the bed
+// the parts in one mesh, moved to where they're laid out on the bed (a part on its own stays centred)
 function merged(parts) {
   const n = parts.reduce((s, p) => s + p.positions.length, 0), positions = new Float32Array(n);
   const indices = new Uint32Array(parts.reduce((s, p) => s + p.indices.length, 0));
   let v = 0, t = 0;
   for (const p of parts) {
-    const dx = parts.length > 1 ? p.print.x : 0, dy = parts.length > 1 ? p.print.y : 0;
-    for (let i = 0; i < p.positions.length; i += 3) {
-      positions[v + i] = p.positions[i] + dx; positions[v + i + 1] = p.positions[i + 1] + dy; positions[v + i + 2] = p.positions[i + 2];
-    }
+    positions.set(parts.length > 1 ? placed(p) : p.positions, v);
     for (let i = 0; i < p.indices.length; i++) indices[t + i] = p.indices[i] + v / 3;
     v += p.positions.length; t += p.indices.length;
   }
   return { positions, indices };
 }
+const fileName = (which, ext) => `box_${model.stats.outside.map((x) => num(x)).join("x")}${which ? `_${which}`
+  : settings.lid === "none" ? "" : `_with_${settings.lid === "lift" ? "lift-off" : "sliding"}_lid`}.${ext}`;
 function download(which) {
   if (!model) return;
-  const o = model.stats.outside.map((x) => num(x)).join("x");
-  const parts = which ? model.parts.filter((p) => p.name === which) : model.parts;
-  const name = `box_${o}${which ? `_${which}` : settings.lid === "none" ? "" : `_with_${settings.lid === "lift" ? "lift-off" : "sliding"}_lid`}.stl`;
+  const parts = which ? model.parts.filter((p) => p.name === which) : model.parts, name = fileName(which, "stl");
   const { positions, indices } = merged(parts);
   saveBlob(new Blob([writeStl(positions, indices, name)], { type: "model/stl" }), name);
 }
+// 3MF: every part its own object, laid out on one plate
+$("download-3mf").addEventListener("click", () => {
+  if (!model) return;
+  const name = fileName(null, "3mf");
+  saveBlob(new Blob([write3mf(model.parts, { title: name.replace(/\.3mf$/, "") })], { type: "model/3mf" }), name);
+});
 $("download").addEventListener("click", () => download(null));
 $("download-box").addEventListener("click", () => download("box"));
 $("download-lid").addEventListener("click", () => download("lid"));

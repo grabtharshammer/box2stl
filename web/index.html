@@ -132,10 +132,16 @@
       <div class="result" id="result" hidden>
         <dl class="stats" id="stats"></dl>
         <div class="downloads">
-          <button class="primary download" id="download" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
-            Download STL <span id="download-size"></span>
-          </button>
+          <div class="download-row">
+            <button class="primary download" id="download" type="button" title="Every part in one mesh, laid out on the bed">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+              Download STL <span id="download-size"></span>
+            </button>
+            <button class="primary secondary" id="download-3mf" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+              3MF
+            </button>
+          </div>
           <div class="part-links" id="part-links" hidden>
             Or one part: <button class="link" id="download-box" type="button">box</button> &middot;
             <button class="link" id="download-lid" type="button">lid</button>
@@ -147,7 +153,8 @@
   </main>
 
   <footer class="foot">
-    Runs entirely in your browser. Print tip: both parts print as laid out, with no supports. If a lid
+    Runs entirely in your browser. Parts are laid out for a 250&nbsp;&times;&nbsp;250&nbsp;mm bed; the 3MF keeps box and lid as separate objects on one plate.
+    Print tip: both parts print as laid out, with no supports. If a lid
     is too tight or too loose, change the fit clearance in steps of 0.05&nbsp;mm.
   </footer>
 </body>

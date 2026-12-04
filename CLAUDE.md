@@ -32,6 +32,15 @@ This PC has no Node; tests run on mythpi1 (`/usr/bin/chromium`, Node 24 in ~/opt
   the radius is capped at divider height - 0.2 (or under the lid) and half the compartment length.
   The circle is R + 0.02: an exactly tangent circle touching the floor/wall left float32-merged
   duplicate points (open edges), so it crosses them at a shallow angle instead.
+- Bed layout (core/layout.js): `arrange` tries each part turned 0/90° and the row along x or y,
+  keeps the fitting layout with the smallest max side (so the default 80 × 60 box stacks front to
+  back), centred; sets p.print = { x, y, rot }. Notes when a part alone or the pair won't fit the
+  250 bed. `placed()` applies it (STL merge, tests); the preview sets rotation.z; the 3MF uses item
+  transforms (row-vector 3x4: rot 90 = "0 1 0 -1 0 0 0 0 1 tx ty 0") moved to the bed centre (+125),
+  as slicers put the origin at a corner. Box and lid are nearly the same size, so turning never
+  actually helps today; it's there for future parts.
+- 3MF (core/threemf.js): stored zip entries (CRC-32, fixed DOS date so output is reproducible).
+  tests/layout.mjs validates it with python3 zipfile + ElementTree.
 - `options.check` (tests only) fills `stats.fit`: closed lid ∩ box volume, and for a sliding lid
   the lid moved out in 1 mm steps ∩ box. Both must be ~0; negative clearance makes them > 0.
 

@@ -98,6 +98,15 @@ async function run(name, { width, height, dark }) {
   const box = await fetchStl("#download-box"), lid = await fetchStl("#download-lid");
   if (both && box && lid && both.n !== box.n + lid.n) fail(`${name}: the combined STL should hold both parts: ${both.n} != ${box.n} + ${lid.n}`);
   if (both && !/_with_lift-off_lid\.stl$/.test(both.file)) fail(`${name}: combined file name: ${both.file}`);
+  {
+    for (const f of await readdir(dl)) await rm(join(dl, f));
+    await click("#download-3mf");
+    let file;
+    for (let i = 0; i < 40 && !(file = (await readdir(dl)).find((f) => f.endsWith(".3mf"))); i++) await sleep(250);
+    const buf = file && await readFile(join(dl, file));
+    if (!buf || buf.readUInt32LE(0) !== 0x04034b50 || !buf.includes("3D/3dmodel.model") || !buf.includes('name="lid"')) fail(`${name}: bad or missing 3MF: ${file}`);
+    else console.log(`${name}: downloaded ${file}, ${buf.length} bytes`);
+  }
   await click('#view [data-v="closed"]');
 
   await click('#lid [data-v="slide"]');
@@ -133,6 +142,17 @@ async function run(name, { width, height, dark }) {
   if (!(await page.$eval("#part-links", (e) => e.hidden))) fail(`${name}: no part links without a lid`);
   const one = await fetchStl("#download");
   if (one && one.file !== "box_84x64x41.6.stl") fail(`${name}: file name without a lid: ${one.file}`);
+
+  // too big for the bed together: a warning, and the parts still build
+  await click('#measure [data-v="outside"]');
+  await click('#lid [data-v="lift"]');
+  await setSlider("width", 240);
+  await setSlider("depth", 240);
+  await settle("240 × 240");
+  const notes = await page.$eval("#notes", (e) => (e.hidden ? "" : e.textContent));
+  if (!/don't fit on a 250 × 250 mm print bed together/.test(notes)) fail(`${name}: expected a bed warning, got "${notes}"`);
+  await setSlider("depth", 60);
+  await click('#lid [data-v="none"]');
 
   // walls too thick for the size: a clear message, no crash
   await click('#measure [data-v="outside"]');

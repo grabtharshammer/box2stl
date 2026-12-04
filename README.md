@@ -24,8 +24,12 @@ to install: serve the folder (or open it from GitHub Pages). Sister project of
   with a fingertip.
 - A 3D preview, **to print** (parts laid out on the bed) or **assembled**, with the outside and
   inside sizes, what it holds, and how much plastic it takes.
-- One **STL** with every part laid out to print, or each part on its own. Every part is a
-  watertight solid that prints as it comes, with no supports.
+- Parts are **arranged for a 250 × 250 mm print bed**: side by side or one behind the other,
+  whichever is most compact. If they can't fit together, or the box alone is too big, a warning
+  says so.
+- Downloads: one **STL** with every part laid out to print, each part on its own as an STL, or a
+  **3MF** with the box and lid as separate objects on one plate. Every part is a watertight solid
+  that prints as it comes, with no supports.
 - **Shareable settings**: the address bar always holds a link to the current settings (only the
   ones changed from the defaults); **Copy link** copies it.
 
@@ -67,9 +71,10 @@ lid is too tight or loose, change the fit clearance by 0.05 mm at a time.
 ## Development
 
 - `web/js/core/box.js`: the geometry, with manifold-3d (WASM) loaded from jsDelivr.
+- `web/js/core/layout.js`: arranging the parts on the bed; `web/js/core/threemf.js`: the 3MF (and a minimal zip writer).
 - `web/js/app.js`: UI and the 3D preview; `web/js/worker.js` runs the build.
 - `web/js/urlstate.js`: settings in the URL, shared unchanged with img2stl and gpx2stl.
-- Tests (Node + Chromium): `cd tests && npm install && node box.mjs && node urlstate.mjs && node browser.mjs /usr/bin/chromium`.
+- Tests (Node + Chromium): `cd tests && npm install && node box.mjs && node layout.mjs && node urlstate.mjs && node browser.mjs /usr/bin/chromium`.
   `box.mjs` checks every part is closed, sits on the bed, is the right size, that a closed lid
   doesn't run into the box, and that a sliding lid slides out without hitting anything.
 
@@ -77,7 +82,7 @@ lid is too tight or loose, change the fit clearance by 0.05 mm at a time.
 
 ## Ideas
 
+- A setting for the print bed's size (250 mm square now: `bed` in the engine).
 - Text or a label embossed on the lid (opentype.js, like gpx2stl's label).
 - Snap-fit or hinged lids; stackable boxes (a foot that fits the box below).
 - Removable divider inserts; uneven compartment widths.
-- A 3MF with the parts as separate objects.

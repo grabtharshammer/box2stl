@@ -6,6 +6,8 @@
 // exactly. Cutting tools reach past what they cut (1 mm above the top, past the front face), and
 // parts that are joined overlap (the lid's lip goes 0.5 mm into its plate).
 
+import { arrange } from "./layout.js";
+
 export const DEFAULTS = {
   measure: "outside",           // the sizes are the "outside" of the closed box, or its "inside"
   width: 80, depth: 60, height: 40,
@@ -18,9 +20,9 @@ export const DEFAULTS = {
   scoop: false, scoopRadius: 12,   // compartment floors that curve up into the end walls
   scoopAxis: "long",               // the curves run along the box's "long" side, or swapped: its "short" side
   segLen: 0.5,                  // longest straight piece on a curve, mm
+  bed: 250,                     // print bed, mm square
 };
 const MIN_SKIN = 0.6;           // the least wall left outside a sliding lid's groove
-const GAP = 10;                 // between the parts as they're laid out to print
 
 const fmt = (v) => String(+v.toFixed(2));
 
@@ -199,10 +201,9 @@ export function buildBox(options, { manifold }) {
     const capacity = keep(prism(rr(iw, id, ri), o.floor, roof).subtract(box)).volume() / 1000;
     const parts = [part("box", box)];
     if (lid) parts.push({ ...part("lid", lid), closed });
-    // laid out to print: side by side along x, the whole layout centred
-    const total = parts.reduce((s, p) => s + p.size[0], 0) + GAP * (parts.length - 1);
-    let x = -total / 2;
-    for (const p of parts) { p.print = { x: x + p.size[0] / 2, y: 0 }; x += p.size[0] + GAP; }
+    // laid out to print, as compactly as fits the bed (or a note says why it doesn't)
+    const bed = arrange(parts, o.bed);
+    notes.push(...bed.notes);
 
     return {
       parts,
@@ -211,7 +212,7 @@ export function buildBox(options, { manifold }) {
         compartments: dividers ? { cols, rows, width: cw, depth: ch, height: dTop - o.floor } : null, scoop,
         capacity, volume: (box.volume() + (lid?.volume() ?? 0)) / 1000,
         triangles: box.numTri() + (lid?.numTri() ?? 0), genus: { box: box.genus(), lid: lid?.genus() ?? null },
-        lid: o.lid, notes, fit,
+        lid: o.lid, notes, fit, bed: { fits: bed.fits, size: bed.size },
       },
     };
   } finally {

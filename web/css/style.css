@@ -176,3 +176,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
 #lift-controls:not(:empty), #slide-controls:not(:empty), #fit-controls:not(:empty), #divider-controls:not(:empty) { margin-top: 0; }
 .empty p { margin: 8px 0 0; }
 @media (max-width: 860px) { .downloads { justify-items: stretch; } .part-links { text-align: center; } }
+.download-row { display: flex; gap: 8px; }
+.secondary { background: var(--field); color: var(--ink); border: 1px solid var(--line); }
+.secondary:hover:not(:disabled) { filter: none; border-color: var(--accent); }
+@media (max-width: 860px) { .download-row > .download { flex: 1; } }
